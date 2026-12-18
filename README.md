@@ -15,3 +15,5 @@ The ledger records recurring findings in separate files so agents can work in pa
 ## Project status
 
 Seshat is in design. The planned Python CLI will work without a model or API key. People will get a terminal dashboard, and agents such as Codex and Claude Code will get the same data as JSON.
+
+[Read the vision and first experiment](docs/vision.md)
