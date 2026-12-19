@@ -136,6 +136,9 @@ def controls(revision=None):
                 raise ValueError("Rule must match the file name")
             for field in ("source", "decision", "target", "proof"):
                 _text(row.get(field), field)
+            proof = Path(row["proof"])
+            if proof.is_absolute() or ".." in proof.parts:
+                raise ValueError("Expected a repository-relative proof path")
             _strings(row.get("findings"), "findings")
         except ValueError as exc:
             raise ValueError(f"Control {rule}: {exc}") from exc

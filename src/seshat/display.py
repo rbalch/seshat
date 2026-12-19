@@ -165,13 +165,17 @@ def handoff(data: dict, console: Console) -> None:
         )
         return
     console.print(_text("◆  S E S H A T", GOLD), _text(" /  Next", MUTED))
+    if "error" in data:
+        console.print(_text(data["error"], CORAL))
     if not data["actions"]:
         console.print("No open features.")
     for row in data["actions"]:
         label = row["action"]
-        line = _text(f"{label:<10}", CORAL if label in {"blocked", "replan"} else AQUA)
+        line = _text(f"{label:<12}", CORAL if label in {"blocked", "replan"} else AQUA)
         line.append(_text(row["feature"] + "  ", GOLD))
         line.append(_text(row["branch"], MUTED))
+        if "rule" in row:
+            line.append(_text(f"  {row['rule']}  count {row['count']}", GOLD))
         if "id" in row:
             line.append(_text("  " + row["id"], GOLD))
             line.append(_text("  " + row["title"]))
@@ -182,3 +186,30 @@ def handoff(data: dict, console: Console) -> None:
                     _text("  needs " + ", ".join(f"{k} ({v})" for k, v in row["waiting_on"].items()), CORAL)
                 )
         console.print(line)
+
+
+def _finding(row, console):
+    console.print(_text(f"{row['id']}  {row['feature']}  {row['kind']}  {row['occurrence']}", GOLD))
+    for field in ("source", "evidence", "correction", "dismissed"):
+        if field in row:
+            console.print(_text(f"  {field}: {row[field]}"))
+
+
+def ledger_view(data: dict, console: Console) -> None:
+    if "passed" in data:
+        label = "passed" if data["passed"] else data["error"]
+        console.print(_text(f"{data['rule']}  {label}", AQUA if data["passed"] else CORAL))
+        for test, status in data.get("examples", {}).items():
+            console.print(_text(f"  {test}  {status}"))
+    elif "rules" in data:
+        if not data["rules"]:
+            console.print("No findings.")
+        for rule, group in data["rules"].items():
+            console.print(
+                _text(f"{rule}  count {group['count']}  false alarms {group['false_alarms']}", AQUA)
+            )
+            for row in group["findings"]:
+                _finding(row, console)
+    else:
+        console.print(_text(data["rule"], AQUA))
+        _finding(data, console)

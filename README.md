@@ -48,16 +48,25 @@ Add `--json` for agent use. See the [handoff contract](features/orchestration/sp
 
 ## See a real comparison
 
-From this checkout, try the three suites that ship with Seshat.
+From this checkout, try the four suites that ship with Seshat.
 
 ```sh
 uv run seshat feature diff tasks
 uv run seshat feature diff verification
 uv run seshat feature diff orchestration
+uv run seshat feature diff ledger
 uv run seshat tasks
 ```
 
-The first three commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
+The first four commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
+
+## Turn review findings into checks
+
+Run `seshat findings` to look up prior mistakes and corrections. Reviewers can record one finding at a time with `seshat finding record --brief -`. Commit the resulting file under `ledger/findings/` to share it across clones. Use `seshat finding dismiss ID --reason TEXT` to keep a false alarm on file and exclude it from the count.
+
+`seshat next` reads the registered branch's committed ledger. It warns on the second distinct mistake under a written rule. On the third, the agent reuses or adds a project check in the same PR. It records the decision under `ledger/controls/`. Advice and proposed policies stay separate.
+
+In a trusted checkout, run `seshat control verify RULE` to test the check against a bad example and a good one in your working tree. The feature report reruns both examples separately from the original comparison. See the [ledger spec](features/ledger/spec.md) for the JSON fields, examples and exit codes.
 
 ## Write checks by hand
 
@@ -100,4 +109,4 @@ Use `seshat task submit` and `seshat task approve` to record review. After mergi
 
 [Task commands and lifecycle](features/tasks/spec.md) · [Acceptance checks](features/tasks/README.md) · [Project vision](docs/vision.md)
 
-The live dashboard and automatic promotion of repeated findings into project checks remain planned work.
+The live dashboard remains planned work.
