@@ -1,0 +1,24 @@
+{
+  "revision": "68c33723f1a423c1e59be4ee5cca7299db5fbe16",
+  "dirty": true,
+  "spec_blob": "762905f47267a840583a373c8a21a4f8074f7783",
+  "acceptance_blob": "62d15f98b8a3e649ca7dd49455c6cd6533e7cf93",
+  "scenarios": {
+    "test_advice_stays_optional": "failed",
+    "test_control_rejects_duplicate_evidence": "failed",
+    "test_existing_coverage": "failed",
+    "test_false_alarm": "failed",
+    "test_incomplete_proof": "failed",
+    "test_incomplete_record": "failed",
+    "test_missing_promotion_blocks_readiness": "failed",
+    "test_next_never_runs_proof": "passed",
+    "test_parallel_records": "failed",
+    "test_policy_needs_developer": "failed",
+    "test_proof_in_fresh_clone": "failed",
+    "test_recurrence_after_promotion": "failed",
+    "test_report_rechecks_both_examples": "failed",
+    "test_shared_mistake": "failed",
+    "test_third_mistake_survives_restart": "failed",
+    "test_warn_across_features": "failed"
+  }
+}
