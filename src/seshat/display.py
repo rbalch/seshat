@@ -154,3 +154,31 @@ def verification(report: dict, action: str, console: Console) -> None:
             console.print(_text("  " + reason.splitlines()[-1], MUTED))
     if action == "baseline":
         console.print(_text(f"Saved features/{report['feature']}/baseline.json", AQUA))
+
+
+def handoff(data: dict, console: Console) -> None:
+    if "actions" not in data:
+        console.print(
+            _text(data["feature"], GOLD),
+            _text(data["branch"], AQUA),
+            "started" if data["created"] else "registered",
+        )
+        return
+    console.print(_text("◆  S E S H A T", GOLD), _text(" /  Next", MUTED))
+    if not data["actions"]:
+        console.print("No open features.")
+    for row in data["actions"]:
+        label = row["action"]
+        line = _text(f"{label:<10}", CORAL if label in {"blocked", "replan"} else AQUA)
+        line.append(_text(row["feature"] + "  ", GOLD))
+        line.append(_text(row["branch"], MUTED))
+        if "id" in row:
+            line.append(_text("  " + row["id"], GOLD))
+            line.append(_text("  " + row["title"]))
+            if row["owner"]:
+                line.append(_text("  " + row["owner"], MUTED))
+            if row["waiting_on"]:
+                line.append(
+                    _text("  needs " + ", ".join(f"{k} ({v})" for k, v in row["waiting_on"].items()), CORAL)
+                )
+        console.print(line)

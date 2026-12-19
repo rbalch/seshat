@@ -13,7 +13,7 @@ from .store import run
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
-        if "--json" in sys.argv and sys.argv[1:2] == ["feature"]:
+        if "--json" in sys.argv and sys.argv[1:2] in (["feature"], ["next"]):
             print(json.dumps({"error": message}))
             self.exit(2)
         super().error(message)
@@ -24,6 +24,9 @@ def parser() -> argparse.ArgumentParser:
     groups = root.add_subparsers(dest="group", required=True)
     init = groups.add_parser("init", help="Add the Seshat skill to this Git project")
     init.add_argument("--client", choices=["both", "codex", "claude"], default="both")
+    upcoming = groups.add_parser("next", help="List next actions without claiming tasks")
+    upcoming.add_argument("--feature")
+    upcoming.add_argument("--json", action="store_true")
     tasks = groups.add_parser("tasks", help="Show all open features and tasks")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--json", action="store_true")
@@ -31,6 +34,12 @@ def parser() -> argparse.ArgumentParser:
     features = groups.add_parser("feature", help="Register or close an epic").add_subparsers(
         dest="action", required=True
     )
+    start = features.add_parser("start", help="Create an epic branch or resume local work")
+    start.add_argument("name")
+    start.add_argument("--json", action="store_true")
+    report = features.add_parser("report", help="Prepare Markdown or JSON evidence from the epic branch")
+    report.add_argument("name")
+    report.add_argument("--json", action="store_true")
     starter = features.add_parser("draft", help="Create a new spec and starter check")
     starter.add_argument("name")
     starter.add_argument("--idea", default="")
@@ -100,6 +109,34 @@ def verification_command(args: argparse.Namespace) -> int:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.group == "next" or (args.group == "feature" and args.action in {"start", "report"}):
+        from .orchestration import markdown, next_actions, report, start
+
+        try:
+            code = 0
+            if args.group == "next":
+                result = next_actions(args.feature)
+            elif args.action == "report":
+                result, code = report(args.name, Path(sys.argv[0]).absolute())
+            else:
+                result = start(args.name)
+        except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
+            if args.json:
+                print(json.dumps({"error": str(exc)}))
+            else:
+                print(f"seshat: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(result))
+        elif "ready" in result:
+            print(markdown(result))
+        else:
+            from rich.console import Console
+
+            from .display import handoff
+
+            handoff(result, Console(highlight=False))
+        return code
     if args.group == "feature" and args.action in {"verify", "baseline", "diff"}:
         return verification_command(args)
     try:
