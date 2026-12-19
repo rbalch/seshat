@@ -43,22 +43,34 @@ Open the same clone and run `seshat next`. It lists review, integration, and bui
 | `seshat feature start NAME` | Creates an epic branch from a clean, committed spec or returns the registered branch. Switch to that branch to work. |
 | `seshat next --feature NAME` | Shows owners, blockers, and the next actions for this feature. |
 | `seshat feature report NAME` | Reruns checks on the epic branch and prints Markdown for review. It leaves the PR and merge to the caller. |
+| `seshat feature review NAME --pr URL --commit SHA` | Records the published PR and its head in the clone. |
+| `seshat feature close NAME --merged-pr URL` | Closes local tracking after you confirm the linked PR merged at the recorded head. |
+| `seshat feature reopen NAME` | Restores an early close on the original branch with the same tasks and review history. |
 
 Add `--json` for agent use. See the [handoff contract](features/orchestration/spec.md) for readiness conditions.
 
+## Work through PR feedback
+
+After a ready report, publish the implementation PR and record its URL and head with `feature review`. The CLI only checks local records and Git. Run `seshat tasks` to see **awaiting review** and the PR number. Use `seshat next` to see the URL and any other work.
+
+Give your agent a change in chat or ask it to address comments on that PR. A new task ends the wait. After the work lands or the branch tip changes, run a fresh report, update the same PR and record its new head. Keep new requirements and their test results separate from the agreed comparison.
+
+On resume, the agent checks GitHub for a merge at the recorded PR head, including for squash merges. If it cannot confirm both, tracking stays open. For an older feature that closed too soon, confirm its PR is still open before using `feature reopen`. Use plain `feature close NAME` for work without a PR. See the [review workflow](features/review-feedback/spec.md).
+
 ## See a real comparison
 
-From this checkout, try the four suites that ship with Seshat.
+From this checkout, try the five suites that ship with Seshat.
 
 ```sh
 uv run seshat feature diff tasks
 uv run seshat feature diff verification
 uv run seshat feature diff orchestration
 uv run seshat feature diff ledger
+uv run seshat feature diff review-feedback
 uv run seshat tasks
 ```
 
-The first four commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
+The first five commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
 
 ## Turn review findings into checks
 

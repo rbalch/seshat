@@ -69,6 +69,7 @@ PRIORITY = (
     "continue",
     "blocked",
     "report",
+    "await_review",
 )
 ACTIONS = {
     "approved": "integrate",
@@ -90,7 +91,9 @@ def next_actions(name=None):
             errors.append(f"{feature['name']} ({feature['branch']}): {exc}")
         tasks = feature["tasks"]
         unfinished = [t for t in tasks if t["stage"] in ACTIONS]
-        if not unfinished:
+        if feature.get("awaiting_review"):
+            actions.append({**context, "action": "await_review", "pr": feature["pr"]})
+        elif not unfinished:
             action = "report" if any(t["stage"] == "done" for t in tasks) else "plan"
             actions.append({**context, "action": action})
         for task in unfinished:

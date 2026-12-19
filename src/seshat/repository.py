@@ -25,8 +25,11 @@ def require_branch(branch: str) -> None:
         raise ValueError(f"Local branch {branch!r} does not exist.") from exc
 
 
-def integrated_commit(branch: str, commit: str) -> str:
-    require_branch(branch)
+def branch_tip(branch: str) -> str:
+    return _git("show-ref", "--verify", "--hash", f"refs/heads/{branch}")
+
+
+def resolve_commit(commit: str) -> str:
     if not re.fullmatch(r"[0-9a-fA-F]{4,64}", commit):
         raise ValueError("Supply a Git commit ID.")
     # Revision names can be hex too. Only accept an unambiguous object ID.
@@ -36,7 +39,10 @@ def integrated_commit(branch: str, commit: str) -> str:
     sha = matches[0]
     if _git("cat-file", "-t", sha) != "commit":
         raise ValueError(f"{commit!r} does not identify a commit.")
-    tip = _git("show-ref", "--verify", "--hash", f"refs/heads/{branch}")
+    return sha
+
+
+def require_ancestor(sha: str, tip: str, branch: str) -> None:
     result = subprocess.run(
         ["git", "merge-base", "--is-ancestor", sha, tip],
         check=False,
@@ -48,4 +54,10 @@ def integrated_commit(branch: str, commit: str) -> str:
         raise ValueError(f"Commit {sha} has not landed on {branch}.")
     if result.returncode:
         raise ValueError(result.stderr.strip() or "Git failed to check ancestry.")
+
+
+def integrated_commit(branch: str, commit: str) -> str:
+    require_branch(branch)
+    sha = resolve_commit(commit)
+    require_ancestor(sha, branch_tip(branch), branch)
     return sha

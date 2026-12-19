@@ -49,7 +49,7 @@ def parser() -> argparse.ArgumentParser:
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--json", action="store_true")
 
-    features = groups.add_parser("feature", help="Register or close an epic").add_subparsers(
+    features = groups.add_parser("feature", help="Manage an epic and its review").add_subparsers(
         dest="action", required=True
     )
     start = features.add_parser("start", help="Create an epic branch or resume local work")
@@ -64,7 +64,15 @@ def parser() -> argparse.ArgumentParser:
     register = features.add_parser("create", help="Register an existing local branch")
     register.add_argument("name")
     register.add_argument("--branch", required=True)
-    features.add_parser("close", help="Hide a finished feature").add_argument("name")
+    review = features.add_parser("review", help="Record a published PR and its head locally")
+    review.add_argument("--pr", required=True, metavar="URL")
+    review.add_argument("--commit", required=True, metavar="SHA")
+    close = features.add_parser("close", help="Hide a finished feature")
+    close.add_argument("--merged-pr", metavar="URL", help="Confirm the linked PR merged at its reviewed head")
+    reopen = features.add_parser("reopen", help="Restore a feature closed before PR tracking")
+    for command in (review, close, reopen):
+        command.add_argument("name")
+        command.add_argument("--json", action="store_true")
 
     for action, description in {
         "verify": "Run trusted acceptance checks in the working tree",
@@ -190,7 +198,10 @@ def main() -> int:
         else:
             result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
-        print(f"seshat: {exc}", file=sys.stderr)
+        if args.group == "feature" and getattr(args, "json", False):
+            print(json.dumps({"error": str(exc)}))
+        else:
+            print(f"seshat: {exc}", file=sys.stderr)
         return 1
     if getattr(args, "json", False):
         print(json.dumps(result, separators=(",", ":")))
