@@ -16,8 +16,14 @@ def install(client: str) -> dict:
         for key, folder in CLIENTS.items()
         if client in ("both", key)
     ]
+    allowed = {root / folder / "skills" / "seshat" / "SKILL.md" for folder in CLIENTS.values()}
     for target in targets:
-        if target.resolve() != target or (target.exists() and target.read_text() != content):
+        # new-project links .agents/skills to .claude/skills.
+        if (
+            target.resolve() not in allowed
+            or target.is_symlink()
+            or (target.exists() and target.read_text() != content)
+        ):
             raise ValueError(f"Refusing to overwrite {target}. Review the existing skill first.")
     for target in targets:
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -66,3 +66,19 @@ class Acceptance(unittest.TestCase):
     Path("greeting").touch()
     report = json.loads(command("feature", "diff", "hello", "--json"))
     assert report["improved"] == ["test_greet"]
+
+
+def test_shared_skill_directory(command):
+    Path(".agents").mkdir()
+    Path(".claude/skills").mkdir(parents=True)
+    Path(".agents/skills").symlink_to("../.claude/skills", target_is_directory=True)
+    command("init")
+    assert Path(".agents/skills/seshat/SKILL.md").samefile(".claude/skills/seshat/SKILL.md")
+
+
+def test_no_redirected_writes(command):
+    Path(".claude").mkdir()
+    Path(".claude/skills").symlink_to("../.git", target_is_directory=True)
+    command("init", code=1)
+    assert not Path(".git/seshat/SKILL.md").exists()
+    assert not Path(".agents").exists()
