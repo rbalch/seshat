@@ -1,0 +1,24 @@
+{
+  "revision": "8811fd398e0aeb0e0d876fab9b6b10e9ef1fba1a",
+  "dirty": true,
+  "spec_blob": "550bef94701c3cb4be75e29647e1b5785565efb0",
+  "acceptance_blob": "7d4ca60fb8925ad0446af7bb041e6d2eb0c6ad98",
+  "scenarios": {
+    "test_all_includes_closed_records": "failed",
+    "test_bad_base_keeps_local_actions": "failed",
+    "test_completed_history": "failed",
+    "test_explicit_base": "failed",
+    "test_fetched_epic_needs_inspection": "failed",
+    "test_fresh_clone_shows_ready_work": "failed",
+    "test_invalid_specs_do_not_hide_valid_work": "failed",
+    "test_local_epic_needs_inspection": "failed",
+    "test_mixed_dashboard": "failed",
+    "test_next_can_start_by_name": "failed",
+    "test_no_base_does_not_assume_approval": "passed",
+    "test_registered_work_stays_visible": "passed",
+    "test_start_replaces_suggestion_with_plan": "failed",
+    "test_unfinished_work_after_result": "failed",
+    "test_views_leave_clone_untouched": "passed",
+    "test_wait_for_fetch_and_ignore_worktree": "failed"
+  }
+}
