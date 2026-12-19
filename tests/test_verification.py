@@ -1,0 +1,42 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from seshat import verification as v
+
+
+@pytest.fixture
+def suite(tmp_path, monkeypatch):
+    folder = tmp_path / "features" / "demo"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(v, "feature_path", lambda name: folder)
+    monkeypatch.setattr(v, "_git", lambda *args: "a" * 40)
+    for file in ["spec.md", "acceptance.py"]:
+        (folder / file).write_text("sample")
+
+    def check(action, states):
+        monkeypatch.setattr(
+            v, "run_suite", lambda *args: {"scenarios": states, "evidence": {"test_a": "private"}}
+        )
+        return v.measure(action, "demo", Path("seshat"))
+
+    return check, folder / "baseline.json"
+
+
+def test_comparison_by_id(suite):
+    check, path = suite
+    assert check("baseline", {"a": "failed", "b": "passed"})[1] == 0
+    assert "private" not in path.read_text()
+    report, code = check("diff", {"b": "blocked", "a": "passed"})
+    assert code == 2 and report["regressed"] == ["b"] and report["improved"] == ["a"]
+    with pytest.raises(FileExistsError):
+        v._save(path, {"new": "write"})
+
+
+@pytest.mark.parametrize("value", [None, [], {}, {"revision": "b" * 40, "scenarios": {}}])
+def test_corrupt_baseline(suite, value):
+    check, path = suite
+    path.write_text(json.dumps(value))
+    with pytest.raises(ValueError):
+        check("diff", {"a": "passed"})
