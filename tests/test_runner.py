@@ -40,3 +40,8 @@ def test_runner(tmp_path):
 def test_incomplete(tmp_path, body):
     with pytest.raises(ValueError, match="runner failed"):
         run(tmp_path, body)
+
+
+def test_setup_error_is_not_an_assertion_failure(tmp_path):
+    with pytest.raises(ValueError, match="broken setup"):
+        run(tmp_path, "    def setUp(self): raise RuntimeError('broken setup')\n    def test_ok(self): pass")

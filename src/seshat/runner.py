@@ -19,6 +19,8 @@ def _suite(module, name):
         raise ValueError(f"No checks in {name}")
     result = unittest.TestResult()
     unittest.TestSuite(cases).run(result)
+    if result.errors:
+        raise ValueError(f"{name} error: {result.errors[0][1]}")
     if result.testsRun != len(cases):
         raise ValueError(f"{name} did not run every check: {result.errors or result.skipped}")
     statuses = {c.id().split(".")[-1]: "passed" for c in cases}
@@ -27,7 +29,7 @@ def _suite(module, name):
         key = getattr(case, "test_case", case).id().split(".")[-1]
         statuses[key] = "blocked"
         evidence[key] = reason or "skipped"
-    for case, reason in result.errors + result.failures:
+    for case, reason in result.failures:
         key = getattr(case, "test_case", case).id().split(".")[-1]
         if key not in statuses:
             raise ValueError(f"{name} setup or cleanup failed: {reason}")
@@ -43,6 +45,8 @@ def _worker(script, cli):
     module = importlib.util.module_from_spec(spec)
     sys.path[:0] = [str(Path(script).parent), str(Path.cwd())]
     sys.modules[spec.name] = module
+    # Bypass stale local bytecode even when a source edit keeps its size and mtime.
+    sys.pycache_prefix = str(Path(sys.argv[3]).parent / "pycache")
     spec.loader.exec_module(module)
     module.CLI = cli
     if hasattr(module, "FixtureCheck"):
