@@ -36,8 +36,10 @@ def _baseline(path, identity):
     if not path.is_file() or path.is_symlink():
         raise ValueError(f"Missing or invalid {path}. Capture a baseline before implementation.")
     saved = json.loads(path.read_text())
-    if not isinstance(saved, dict) or not re.fullmatch(
-        r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(saved.get("revision"))
+    if (
+        not isinstance(saved, dict)
+        or not isinstance(saved.get("revision"), str)
+        or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", saved["revision"])
     ):
         raise ValueError("Invalid baseline revision")
     for key, value in identity.items():

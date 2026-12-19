@@ -40,3 +40,12 @@ def test_corrupt_baseline(suite, value):
     path.write_text(json.dumps(value))
     with pytest.raises(ValueError):
         check("diff", {"a": "passed"})
+
+
+@pytest.mark.parametrize("change", [{"revision": 10**39}, {"scenarios": {}}, {"scenarios": {"a": "unknown"}}])
+def test_invalid_fields(suite, change):
+    check, path = suite
+    check("baseline", {"a": "failed"})
+    path.write_text(json.dumps(json.loads(path.read_text()) | change))
+    with pytest.raises(ValueError):
+        check("diff", {"a": "passed"})
