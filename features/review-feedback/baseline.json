@@ -1,0 +1,17 @@
+{
+  "revision": "4b978db8cf27bd990e2a424801561549521d7303",
+  "dirty": true,
+  "spec_blob": "3cd287dd7db8546af7cb99b272e019fc160d2c28",
+  "acceptance_blob": "d34b2043c2d554efdf030eb44b311156b421abbc",
+  "scenarios": {
+    "test_changed_tip_requires_new_handoff": "failed",
+    "test_close_after_matching_merge_only": "failed",
+    "test_follow_up_preserves_original_work": "failed",
+    "test_recover_early_close": "failed",
+    "test_reject_wrong_pr_and_stale_head": "failed",
+    "test_reopen_requires_original_branch": "failed",
+    "test_report_alone_leaves_feature_open": "passed",
+    "test_review_visible_in_another_worktree": "failed",
+    "test_wait_keeps_independent_actions": "failed"
+  }
+}
