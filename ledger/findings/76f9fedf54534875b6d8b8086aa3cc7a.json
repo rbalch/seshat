@@ -1,0 +1,10 @@
+{
+  "feature": "ledger",
+  "rule": "control-readiness",
+  "occurrence": "inherited-control-skipped",
+  "kind": "checkable",
+  "source": "features/orchestration/spec.md#report",
+  "evidence": "The report marked a feature ready despite a failing control from an earlier feature.",
+  "correction": "Verify every committed control, including those with no local findings or missing evidence.",
+  "id": "76f9fedf54534875b6d8b8086aa3cc7a"
+}

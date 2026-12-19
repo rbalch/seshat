@@ -1,0 +1,10 @@
+{
+  "feature": "ledger",
+  "rule": "control-readiness",
+  "occurrence": "open-investigation-ignored",
+  "kind": "checkable",
+  "source": "PR #33 review clarification in features/ledger/result.md",
+  "evidence": "The report marked a feature ready while its investigation remained open because both proof examples passed.",
+  "correction": "Withhold readiness until the reviewer dismisses the finding or the agent links it to the repaired check.",
+  "id": "0a554ffdfba74ff4b65131b99497a474"
+}

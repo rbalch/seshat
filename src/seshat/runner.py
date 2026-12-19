@@ -7,14 +7,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
+EXAMPLES = ("test_rejects_bad", "test_accepts_good")
 
-def _suite(module, name):
+
+def _suite(module, name, methods=()):
     cls = getattr(module, name, None)
     if not isinstance(cls, type) or not issubclass(cls, unittest.TestCase):
         raise TypeError(f"Expected class {name}(unittest.TestCase)")
-    cases = list(unittest.TestLoader().loadTestsFromTestCase(cls))
+    if methods:
+        cases = [cls(method) for method in methods]
+    else:
+        cases = list(unittest.TestLoader().loadTestsFromTestCase(cls))
     if not cases:
         raise ValueError(f"No checks in {name}")
     result = unittest.TestResult()
@@ -33,6 +39,9 @@ def _suite(module, name):
         key = getattr(case, "test_case", case).id().split(".")[-1]
         if key not in statuses:
             raise ValueError(f"{name} setup or cleanup failed: {reason}")
+        if methods and statuses[key] == "blocked":
+            # A skipped subtest makes the proof incomplete even if another failed.
+            continue
         statuses[key] = "failed"
         evidence[key] = reason.strip()[-2000:]
     if result.expectedFailures or result.unexpectedSuccesses:
@@ -41,13 +50,18 @@ def _suite(module, name):
 
 
 def _worker(script, cli):
-    spec = importlib.util.spec_from_file_location("acceptance", script)
+    spec = importlib.util.spec_from_file_location("acceptance" if cli else "proof", script)
     module = importlib.util.module_from_spec(spec)
     sys.path[:0] = [str(Path(script).parent), str(Path.cwd())]
     sys.modules[spec.name] = module
     # Bypass stale local bytecode even when a source edit keeps its size and mtime.
     sys.pycache_prefix = str(Path(sys.argv[3]).parent / "pycache")
     spec.loader.exec_module(module)
+    if not cli:
+        # unittest otherwise counts a returned False or unawaited coroutine as success.
+        warnings.filterwarnings("error", category=DeprecationWarning, module=r"unittest\.case")
+        statuses, _ = _suite(module, "Proof", EXAMPLES)
+        return {"examples": statuses}
     module.CLI = cli
     if hasattr(module, "FixtureCheck"):
         fixture, notes = _suite(module, "FixtureCheck")
@@ -57,12 +71,42 @@ def _worker(script, cli):
     return {"scenarios": statuses, "evidence": evidence}
 
 
+def run_proof(root: Path, proof: str, timeout: int = 300) -> tuple[dict, int]:
+    """Run only the two control examples. Keep child output and tracebacks private."""
+    try:
+        root = root.resolve()
+        path = Path(proof)
+        script = root / path
+        if (
+            path.is_absolute()
+            or ".." in path.parts
+            or ".git" in path.parts
+            or path.suffix != ".py"
+            or script.resolve() != script
+            or not script.is_file()
+        ):
+            return {"passed": False, "examples": {}, "error": "Missing or invalid proof file."}, 2
+        result = _run(root, script, timeout)
+    except (ValueError, OSError, TypeError):
+        return {"passed": False, "examples": {}, "error": "Could not run both Proof methods."}, 2
+    examples = result["examples"]
+    if set(examples) != set(EXAMPLES) or "blocked" in examples.values():
+        return {**result, "passed": False, "error": "Missing or skipped proof example."}, 2
+    if "failed" in examples.values():
+        return {**result, "passed": False, "error": "Proof assertion failed."}, 1
+    return {**result, "passed": True}, 0
+
+
 def run_suite(root: Path, script: Path, cli: Path, timeout: int = 300) -> dict:
+    return _run(root, script, timeout, cli)
+
+
+def _run(root: Path, script: Path, timeout: int, cli: Path | None = None) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "report.json"
         # Keep the report separate from prints and subprocess output from the suite.
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        cmd = [sys.executable, "-I", "-B", __file__, str(script), str(cli), str(output)]
+        cmd = [sys.executable, "-I", "-B", __file__, str(script), str(cli or ""), str(output)]
         with tempfile.TemporaryFile() as log:
             child = subprocess.Popen(
                 cmd,

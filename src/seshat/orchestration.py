@@ -1,8 +1,10 @@
 """Project handoffs. Only start creates state. Next never executes project code."""
 
 import json
+import subprocess
 from argparse import Namespace
 
+from .controls import review_rules, rule_actions
 from .repository import _git, require_branch
 from .store import run
 from .verification import feature_path, validate_baseline
@@ -55,7 +57,19 @@ def start(name):
     return {"feature": name, "branch": branch, "created": True}
 
 
-PRIORITY = ("integrate", "review", "plan", "claim", "replan", "continue", "blocked", "report")
+PRIORITY = (
+    "integrate",
+    "review",
+    "investigate",
+    "promote",
+    "warn",
+    "plan",
+    "claim",
+    "replan",
+    "continue",
+    "blocked",
+    "report",
+)
 ACTIONS = {
     "approved": "integrate",
     "in_review": "review",
@@ -67,8 +81,13 @@ ACTIONS = {
 
 def next_actions(name=None):
     actions = []
+    errors = []
     for feature in [_open(name)] if name else _features():
         context = {"feature": feature["name"], "branch": feature["branch"]}
+        try:
+            actions.extend({**context, **row} for row in rule_actions(feature["name"], feature["branch"]))
+        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            errors.append(f"{feature['name']} ({feature['branch']}): {exc}")
         tasks = feature["tasks"]
         unfinished = [t for t in tasks if t["stage"] in ACTIONS]
         if not unfinished:
@@ -87,7 +106,10 @@ def next_actions(name=None):
                     "waiting_on": deps,
                 }
             )
-    return {"actions": sorted(actions, key=lambda a: PRIORITY.index(a["action"]))}
+    result = {"actions": sorted(actions, key=lambda a: PRIORITY.index(a["action"]))}
+    if errors:
+        result["error"] = "\n".join(errors)
+    return result
 
 
 def report(name, cli):
@@ -100,10 +122,16 @@ def report(name, cli):
     if _git("branch", "--show-current") != branch:
         raise ValueError(f"Run this report on the registered branch {branch}.")
     _contract(name, "HEAD")
+    revision = _git("rev-parse", "HEAD")
     verification, code = measure("diff", name, cli)
-    if _git("branch", "--show-current") != branch or _open(name) != feature:
-        raise ValueError("Branch or task state changed during verification. Retry the report.")
     reasons = []
+    rules, proof_code = review_rules(name, revision, reasons)
+    if (
+        _git("branch", "--show-current") != branch
+        or _git("rev-parse", "HEAD") != revision
+        or _open(name) != feature
+    ):
+        raise ValueError("Branch or task state changed during verification. Retry the report.")
     if verification["dirty"] or _git("status", "--porcelain", "--untracked-files=normal"):
         reasons.append("Commit or set aside outstanding edits before review.")
     if code:
@@ -126,8 +154,15 @@ def report(name, cli):
         "reasons": reasons,
         "tasks": tasks,
         "verification": verification,
+        "rules": rules,
+        "policy_questions": [
+            {"rule": rule, "id": row["id"], "proposal": row["correction"]}
+            for rule, entry in rules.items()
+            for row in entry["findings"]
+            if row["kind"] == "policy" and "dismissed" not in row
+        ],
     }
-    return data, code or int(bool(reasons))
+    return data, max(code, proof_code, int(bool(reasons)))
 
 
 def _literal(text):
@@ -136,6 +171,39 @@ def _literal(text):
 
     clean = "".join(ch if ch.isprintable() else " " for ch in text)
     return re.sub(r"([\\`*_<>{}\[\]#|~])", r"\\\1", clean)
+
+
+def _ledger_lines(rules):
+    if not rules:
+        return
+    yield ""
+    yield "### Review findings"
+    for rule, entry in rules.items():
+        yield ""
+        yield f"#### {_literal(rule)}"
+        yield ""
+        yield f"Project count {entry['count']} · False alarms {entry['false_alarms']}"
+        yield ""
+        for row in entry["findings"]:
+            label = "Policy decision" if row["kind"] == "policy" else row["kind"]
+            finding = f"{label} · {row['id']} · {row['occurrence']} · {row['evidence']} {row['correction']}"
+            if "source" in row:
+                finding += " · " + row["source"]
+            if "dismissed" in row:
+                finding += " · Dismissed — " + row["dismissed"]
+            yield "- " + _literal(finding)
+        if entry["action"]:
+            yield "- Next step — " + entry["action"]
+        if control := entry["control"]:
+            yield "- Decision — " + _literal(control["decision"])
+            yield "- Rule source — " + _literal(control["source"])
+            yield "- Linked findings — " + _literal(", ".join(control["findings"]))
+            yield "- Check — " + _literal(control["target"])
+            proof = entry["proof"]
+            status = "passed" if proof["passed"] else _literal(proof["error"])
+            yield f"- Proof — {_literal(control['proof'])} · {status}"
+            for method, outcome in proof.get("examples", {}).items():
+                yield f"  - Proof.{method} · {outcome}"
 
 
 def markdown(data):
@@ -160,6 +228,7 @@ def markdown(data):
     )
     for key, status in checks["scenarios"].items():
         lines.append(f"| {_literal(key)} | {checks['before'][key]} | {status} |")
+    lines.extend(_ledger_lines(data.get("rules", {})))
     lines.extend(["", "### Work and review", ""])
     for task in data["tasks"]:
         row = f"- {task['id']} · {_literal(task['title'])} · {task['stage']}"

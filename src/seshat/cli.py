@@ -10,10 +10,12 @@ from pathlib import Path
 from .setup import draft, install
 from .store import run
 
+LEDGER = {"finding", "findings", "control"}
+
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
-        if "--json" in sys.argv and sys.argv[1:2] in (["feature"], ["next"]):
+        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next"}:
             print(json.dumps({"error": message}))
             self.exit(2)
         super().error(message)
@@ -27,6 +29,22 @@ def parser() -> argparse.ArgumentParser:
     upcoming = groups.add_parser("next", help="List next actions without claiming tasks")
     upcoming.add_argument("--feature")
     upcoming.add_argument("--json", action="store_true")
+    findings = groups.add_parser("findings", help="List review findings by rule")
+    finding = groups.add_parser("finding", help="Record or dismiss a review finding").add_subparsers(
+        dest="action", required=True
+    )
+    record = finding.add_parser("record", help="Read one JSON finding from stdin")
+    record.add_argument("--brief", choices=["-"], required=True)
+    dismiss = finding.add_parser("dismiss", help="Mark a finding as a false alarm")
+    dismiss.add_argument("id")
+    dismiss.add_argument("--reason", required=True)
+    control = groups.add_parser("control", help="Check a project rule").add_subparsers(
+        dest="action", required=True
+    )
+    proof = control.add_parser("verify", help="Run both proof examples in a trusted checkout")
+    proof.add_argument("rule")
+    for command in (findings, record, dismiss, proof):
+        command.add_argument("--json", action="store_true")
     tasks = groups.add_parser("tasks", help="Show all open features and tasks")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--json", action="store_true")
@@ -107,22 +125,44 @@ def verification_command(args: argparse.Namespace) -> int:
     return code
 
 
+def ledger_command(args: argparse.Namespace) -> tuple[dict, int]:
+    from . import ledger
+    from .controls import verify
+
+    if args.group == "findings":
+        return {"rules": ledger.findings()}, 0
+    if args.group == "control":
+        return verify(args.rule)
+    if args.action == "record":
+        return ledger.record(json.load(sys.stdin)), 0
+    return ledger.dismiss(args.id, args.reason), 0
+
+
 def main() -> int:
     args = parser().parse_args()
-    if args.group == "next" or (args.group == "feature" and args.action in {"start", "report"}):
+    if args.group in LEDGER | {"next"} or (args.group == "feature" and args.action in {"start", "report"}):
         from .orchestration import markdown, next_actions, report, start
 
         try:
             code = 0
-            if args.group == "next":
+            if args.group in LEDGER:
+                result, code = ledger_command(args)
+            elif args.group == "next":
                 result = next_actions(args.feature)
+                if "error" in result:
+                    code = 2
             elif args.action == "report":
                 result, code = report(args.name, Path(sys.argv[0]).absolute())
             else:
                 result = start(args.name)
-        except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
+        except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
+            error = {"error": str(exc)}
+            if args.group == "control":
+                error.update(rule=args.rule, passed=False)
+            elif args.group == "feature" and args.action == "report":
+                error.update(ready=False, reasons=[str(exc)])
             if args.json:
-                print(json.dumps({"error": str(exc)}))
+                print(json.dumps(error))
             else:
                 print(f"seshat: {exc}", file=sys.stderr)
             return 2
@@ -133,9 +173,10 @@ def main() -> int:
         else:
             from rich.console import Console
 
-            from .display import handoff
+            from .display import handoff, ledger_view
 
-            handoff(result, Console(highlight=False))
+            render = ledger_view if args.group in LEDGER else handoff
+            render(result, Console(highlight=False))
         return code
     if args.group == "feature" and args.action in {"verify", "baseline", "diff"}:
         return verification_command(args)

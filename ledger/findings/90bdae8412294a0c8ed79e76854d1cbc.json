@@ -1,0 +1,10 @@
+{
+  "feature": "ledger",
+  "rule": "independent-task-actions",
+  "occurrence": "next-missing-branch",
+  "kind": "checkable",
+  "source": "features/ledger/spec.md",
+  "evidence": "One missing branch hid task actions for other open features.",
+  "correction": "Report each ledger read error and keep the task actions.",
+  "id": "90bdae8412294a0c8ed79e76854d1cbc"
+}

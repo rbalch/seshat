@@ -1,0 +1,10 @@
+{
+  "feature": "ledger",
+  "rule": "private-report-details",
+  "occurrence": "proof-path-error",
+  "kind": "checkable",
+  "source": "features/ledger/spec.md",
+  "evidence": "Git included the checkout path in an error for a proof outside the repository.",
+  "correction": "Reject absolute paths and parent traversal before calling Git.",
+  "id": "f56f29e186fe46a980cc9211bc91926b"
+}
