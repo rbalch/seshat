@@ -1,0 +1,17 @@
+{
+  "revision": "7dc0e146a773c46fb7fcfab9ea65b9eca24adbf2",
+  "spec_blob": "943301f87c366c705dc827b4de68323e9c7f75d7",
+  "command": "python3 features/tasks/acceptance.py",
+  "exit_code": 2,
+  "fixture": "passed",
+  "blocker": "No seshat executable on PATH",
+  "scenarios": {
+    "test_1_visibility": "blocked",
+    "test_2_review": "blocked",
+    "test_3_integration": "blocked",
+    "test_4_recovery": "blocked",
+    "test_5_replanning": "blocked",
+    "test_6_closure": "blocked",
+    "test_7_isolation": "blocked"
+  }
+}
