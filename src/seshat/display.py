@@ -124,3 +124,32 @@ def detail(task: dict, console: Console) -> None:
         console.print(Text("Review and handoff notes", style=GOLD))
         for note in task["notes"]:
             console.print(" ", _text(note))
+
+
+def verification(report: dict, action: str, console: Console) -> None:
+    counts = report["counts"]
+    before = report.get("before", {})
+    palette = {"passed": "#84d6ac", "failed": CORAL, "blocked": GOLD}
+    console.print(_text("◆  S E S H A T", GOLD), _text(f" /  {report['feature']} · {action}", AQUA))
+    if before:
+        console.print(
+            _text(f"{report['starting_revision'][:8]} → {report['revision'][:8]} (working tree)", MUTED)
+        )
+    console.print(
+        Text("  ·  ", style=MUTED).join(_text(f"{counts[s]} {s}", color) for s, color in palette.items())
+    )
+    console.print(Text("─" * min(console.width, 92), style=MUTED))
+    for key, outcome in report["scenarios"].items():
+        line = _text(key)
+        if before:
+            line.append(f"   {before[key]} →", MUTED)
+        line.append(f"  {outcome}", palette[outcome])
+        if key in report.get("regressed", []):
+            line.append("   regression", CORAL)
+        elif key in report.get("improved", []):
+            line.append("   fixed", AQUA)
+        console.print(line)
+        if reason := report["evidence"].get(key):
+            console.print(_text("  " + reason.splitlines()[-1], MUTED))
+    if action == "baseline":
+        console.print(_text(f"Saved features/{report['feature']}/baseline.json", AQUA))
