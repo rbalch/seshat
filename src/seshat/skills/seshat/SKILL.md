@@ -1,0 +1,31 @@
+---
+name: seshat
+description: Start a Seshat feature from an idea, resume an approved spec, or report progress using the local Seshat CLI. Use when the user requests Seshat or the repository's two-PR feature workflow.
+---
+
+# Seshat
+
+Use this repository's instructions and base branch. Use `seshat` on PATH or this checkout's `.venv/bin/seshat`. Run commands from the project root. Keep the user's changes intact. A request for status only needs `seshat tasks --json` and the relevant task details. Verify and diff execute repository code. Run them only in a trusted checkout.
+
+## From idea to spec
+
+1. Inspect the relevant code, prior specs, and decisions. Establish the desired behavior with examples, scope, existing behavior to protect, and any manual checks. Resolve only choices that materially affect the feature. Use an interactive question tool where available.
+2. On a spec branch, run `seshat feature draft NAME` with a short slug. If the feature exists, read its records instead. In `features/NAME/`, write a concise spec and replace the starter skip in `acceptance.py`. Use one stable unittest method per observable behavior. Keep fixtures local to disposable directories. A failed expectation is an assertion failure. Skip only when a real prerequisite is missing and give the reason. Treat runner errors as broken verification.
+3. Run `seshat feature verify NAME --json`. Inspect each failure to show it reflects missing behavior. Run `seshat feature baseline NAME --json` once against the starting code. Review the diff. Keep the spec, checks, and baseline together. Share one spec PR when authorized, otherwise give the user the local revision.
+4. Respect the user's approval instructions. Normally stop for spec review. When the user already authorized execution, continue within that scope. Never treat the existence of a baseline alone as approval.
+
+## Build or resume
+
+Read the agreed spec and baseline. Inspect `seshat tasks --feature NAME --json` before planning. A fresh clone has no task records. Check Git and any open PRs before recreating work. One orchestrator owns each feature. Use an epic branch containing the spec. Register it once with `seshat feature create NAME --branch BRANCH`.
+
+Create one task at a time, prerequisites first. Send a JSON object on stdin to `seshat task create --feature NAME --brief -`. Give each task a clone-wide unique ID. Example:
+
+```json
+{"id":"EX-01","title":"Export rows","goal":"Download visible rows as CSV","scope":"Current filter only","checks":["Export two filtered rows and compare their values"],"references":["features/export/spec.md"],"depends_on":[]}
+```
+
+- Claim a ready task with `seshat task claim ID --owner BUILDER`. Give the builder `seshat task show ID --json`. Use separate worktrees for parallel builders when available. Respect tool permissions for delegation. Keep task briefs and execution state out of commits.
+- After tests, run `seshat task submit ID`. Have an independent reviewer inspect the diff when available. Otherwise do a separate review pass and identify it honestly. Record corrections with `seshat task reject ID --reviewer REVIEWER --reason TEXT`. Fix, resubmit, then record approval with `seshat task approve ID --reviewer REVIEWER`.
+- After the commit lands on the local epic branch, run `seshat task integrate ID --commit SHA` with the landed ID. Use `seshat task --help` for reassignment, cancellation, or dependency changes. Keep working through ready tasks without per-task PRs.
+- Run `seshat feature diff NAME --json` after integration and run the project's existing checks. Add tasks for unmet promises. After three attempts without progress on the same check, replan once. If still stuck, explain the issue and continue independent work. Never rewrite the baseline or weaken agreed checks to pass.
+- Keep a brief summary of decisions and outcomes in `features/NAME/result.md`. Give the user one implementation PR when authorized, with before and after evidence, regressions, abandoned approaches, and any manual checks. Otherwise provide the local diff. Leave merges to the user unless explicitly authorized. Close local tracking with `seshat feature close NAME` only when the feature is complete.

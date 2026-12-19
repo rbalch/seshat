@@ -2,19 +2,64 @@
 
 <img src="docs/images/seshat-logo.jpg" alt="Seshat" align="right" width="220">
 
-Seshat is a CLI for people and coding agents to agree on a feature, track the work, and verify the result.
+Seshat helps you and your coding agent agree on what a feature should do, then check whether it works. You describe the change in your own words. The agent turns your examples into checks you can run before anyone writes the implementation.
 
-## How it will work
+As the work progresses, you can see who owns each task, what’s waiting on review, and which behaviors still fail. When a fix breaks something that used to work, Seshat shows you both changes, even if the total number of passing checks stays the same.
 
-1. **Agree on the feature.** Review a specification PR with examples, runnable checks, and a record of what passes today.
-2. **Let agents work.** Agents plan, build, review, and run the checks. Follow progress in the terminal and inspect what still needs work.
-3. **Review one implementation PR.** See what changed, which approaches the agents tried, how the results compare with the baseline, and what still needs human judgment.
+**How it works**
 
-The ledger records recurring findings in separate files so agents can work in parallel. On the third independent sighting, agents assess whether they can turn an agreed rule into a repeatable check.
+1. **Agree on the outcome.** Review a short spec, runnable examples, and the first set of results together in one PR.
+2. **Follow the work.** Your agent plans and builds the feature. Run `seshat tasks` whenever you want to see what’s happening.
+3. **Review the result.** One implementation PR explains the decisions, shows the before-and-after results, and flags anything that still needs your judgment.
 
-## Try local task tracking
+<br clear="right">
 
-From the Seshat checkout, run `uv sync` and then `uv run seshat tasks`. To use the CLI in other repositories, run `uv tool install .` from this checkout. Python 3.13 or newer and Git are required.
+## Start a feature
+
+Install from this checkout with `uv tool install .`. You need Git and Python 3.13 or newer. In a trusted Git project with at least one commit, run `seshat init`. This adds the project skill for Codex and Claude Code. Use `--client codex` or `--client claude` to install just one. Setup leaves existing custom skills alone and reports conflicts.
+
+Open a new agent session in that project and describe the change.
+
+**Codex**
+
+```text
+$seshat Let me export the filtered orders as CSV. Keep the current sort order.
+```
+
+**Claude Code**
+
+```text
+/seshat Let me export the filtered orders as CSV. Keep the current sort order.
+```
+
+The agent drafts examples, runs them against the starting code, and prepares a spec for review. After approval, ask it to resume the feature by name. The agent handles planning and review. The CLI tracks tasks and measures results. The CLI does not start agents on its own.
+
+## See a real comparison
+
+From this checkout, try the two suites that ship with Seshat.
+
+```sh
+uv run seshat feature diff tasks
+uv run seshat feature diff verification
+uv run seshat tasks
+```
+
+The first two commands compare current behavior against the original results. The third shows open tasks in this clone. Add `--json` to any of the three for scripts or agents.
+
+## Write checks by hand
+
+Run `seshat feature draft export`. Edit `features/export/spec.md` and replace the starter in `acceptance.py` with one Python unittest method per promise. Use assertions for unmet expectations and `self.skipTest(reason)` for blocked checks. Unhandled exceptions signal a broken run.
+
+```sh
+seshat feature verify export
+seshat feature baseline export
+# Implement the change, then compare it to the saved baseline.
+seshat feature diff export
+```
+
+Only run checks you trust. Seshat runs project code in a child process with your permissions. It never overwrites a baseline. Commit the spec, checks, and starting results together. A changed spec or check file requires review before results can be compared. See the [verification contract](features/verification/spec.md) for exit codes and report fields.
+
+## Track tasks by hand
 
 The CLI tracks tasks across worktrees in one clone. It stores briefs and progress in separate fields in a local SQLite database under Git’s common directory. No task files enter your commits. A new clone starts empty.
 
@@ -42,4 +87,4 @@ Use `seshat task submit` and `seshat task approve` to record review. After mergi
 
 [Task commands and lifecycle](features/tasks/spec.md) · [Acceptance checks](features/tasks/README.md) · [Project vision](docs/vision.md)
 
-The first release covers local tasks. Agent dispatch, automated ledger updates, and the live dashboard remain planned work.
+The live dashboard and automatic promotion of repeated findings into project checks remain planned work.

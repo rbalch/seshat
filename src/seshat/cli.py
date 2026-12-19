@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .setup import draft, install
 from .store import run
 
 
@@ -21,6 +22,8 @@ class CommandParser(argparse.ArgumentParser):
 def parser() -> argparse.ArgumentParser:
     root = CommandParser(prog="seshat", description="Plan tasks and verify features across Git worktrees.")
     groups = root.add_subparsers(dest="group", required=True)
+    init = groups.add_parser("init", help="Add the Seshat skill to this Git project")
+    init.add_argument("--client", choices=["both", "codex", "claude"], default="both")
     tasks = groups.add_parser("tasks", help="Show all open features and tasks")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--json", action="store_true")
@@ -28,6 +31,9 @@ def parser() -> argparse.ArgumentParser:
     features = groups.add_parser("feature", help="Register or close an epic").add_subparsers(
         dest="action", required=True
     )
+    starter = features.add_parser("draft", help="Create a new spec and starter check")
+    starter.add_argument("name")
+    starter.add_argument("--idea", default="")
     register = features.add_parser("create", help="Register an existing local branch")
     register.add_argument("name")
     register.add_argument("--branch", required=True)
@@ -99,7 +105,12 @@ def main() -> int:
     try:
         if args.group == "task" and args.action == "create":
             args.brief = json.load(sys.stdin)
-        result = run(args)
+        if args.group == "init":
+            result = install(args.client)
+        elif args.group == "feature" and args.action == "draft":
+            result = draft(args.name, args.idea)
+        else:
+            result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
         print(f"seshat: {exc}", file=sys.stderr)
         return 1

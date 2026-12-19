@@ -74,6 +74,8 @@ def measure(action: str, name: str, cli: Path) -> tuple[dict, int]:
     counts = {s: list(current.values()).count(s) for s in OUTCOMES}
     report = {"feature": name, "revision": revision, **identity, **results, "counts": counts}
     if action == "baseline":
+        if "test_define_the_outcome" in current and current["test_define_the_outcome"] == "blocked":
+            raise ValueError("Replace the starter check before recording a baseline.")
         # Keep failure logs out of Git. They may contain local paths or sensitive output.
         _save(path, {"revision": revision, **identity, "scenarios": current})
         return report, 0
