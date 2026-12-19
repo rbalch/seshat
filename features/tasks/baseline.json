@@ -13,5 +13,6 @@
     "test_5_replanning": "blocked",
     "test_6_closure": "blocked",
     "test_7_isolation": "blocked"
-  }
+  },
+  "acceptance_blob": "1c880fda0759beac5fba4bd680ce90df88d67ac1"
 }

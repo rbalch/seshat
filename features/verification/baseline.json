@@ -1,0 +1,14 @@
+{
+  "revision": "421a2ae43197b8d1fb60784fb52c7e60a60068d8",
+  "spec_blob": "97e05bdb54036425978153ce40603152c5a15c34",
+  "acceptance_blob": "148c90f993eda81cd0e2f1c744b25bcd27267ab8",
+  "scenarios": {
+    "test_baseline": "failed",
+    "test_blocked": "failed",
+    "test_diff": "failed",
+    "test_drift": "failed",
+    "test_incomplete": "failed",
+    "test_reports": "failed"
+  },
+  "reason": "The starting CLI only supports feature create and close."
+}
