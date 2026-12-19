@@ -1,0 +1,75 @@
+"""Command line entry point for Seshat."""
+
+import argparse
+import json
+import sqlite3
+import subprocess
+import sys
+
+from .store import run
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="seshat", description="Track tasks across local Git worktrees.")
+    groups = root.add_subparsers(dest="group", required=True)
+    tasks = groups.add_parser("tasks", help="Show all open features and tasks")
+    tasks.add_argument("--feature", help="Select one feature, including a closed one")
+    tasks.add_argument("--json", action="store_true")
+
+    features = groups.add_parser("feature", help="Register or close an epic").add_subparsers(
+        dest="action", required=True
+    )
+    register = features.add_parser("create", help="Register an existing local branch")
+    register.add_argument("name")
+    register.add_argument("--branch", required=True)
+    features.add_parser("close", help="Hide a finished feature").add_argument("name")
+
+    task = groups.add_parser("task", help="Manage a task").add_subparsers(dest="action", required=True)
+    create = task.add_parser("create", help="Read one JSON brief from stdin")
+    create.add_argument("--feature", required=True)
+    create.add_argument("--brief", choices=["-"], required=True)
+    for action, options in {
+        "show": (),
+        "claim": ("owner",),
+        "submit": (),
+        "reject": ("reviewer", "reason"),
+        "approve": ("reviewer",),
+        "integrate": ("commit",),
+        "reassign": ("owner", "reason"),
+        "cancel": ("reason",),
+        "dependencies": (),
+    }.items():
+        command = task.add_parser(action)
+        command.add_argument("id")
+        for option in options:
+            command.add_argument("--" + option, required=True)
+        if action == "show":
+            command.add_argument("--json", action="store_true")
+        if action == "dependencies":
+            edit = command.add_mutually_exclusive_group(required=True)
+            edit.add_argument("--replace", nargs=2, metavar=("OLD", "NEW"))
+            edit.add_argument("--remove", metavar="ID")
+    return root
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        if args.group == "task" and args.action == "create":
+            args.brief = json.load(sys.stdin)
+        result = run(args)
+    except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
+        print(f"seshat: {exc}", file=sys.stderr)
+        return 1
+    if getattr(args, "json", False):
+        print(json.dumps(result, separators=(",", ":")))
+    elif "message" in result:
+        print(result["message"])
+    else:
+        from rich.console import Console
+
+        from .display import dashboard, detail
+
+        render = dashboard if args.group == "tasks" else detail
+        render(result, Console(highlight=False))
+    return 0
