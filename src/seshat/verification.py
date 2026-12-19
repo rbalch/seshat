@@ -35,7 +35,10 @@ def _identity(folder):
 def _baseline(path, identity):
     if not path.is_file() or path.is_symlink():
         raise ValueError(f"Missing or invalid {path}. Capture a baseline before implementation.")
-    saved = json.loads(path.read_text())
+    return validate_baseline(json.loads(path.read_text()), identity)
+
+
+def validate_baseline(saved, identity):
     if (
         not isinstance(saved, dict)
         or not isinstance(saved.get("revision"), str)

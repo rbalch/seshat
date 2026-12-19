@@ -1,10 +1,12 @@
 """Project handoffs. Only start creates state. Next never executes project code."""
 
+import json
 from argparse import Namespace
 
 from .repository import _git, require_branch
 from .store import run
-from .verification import _baseline, _identity, feature_path
+from .verification import feature_path, validate_baseline
+from .workflow import UnknownFeature
 
 
 def _features(name=None):
@@ -19,24 +21,30 @@ def _open(name):
     return feature
 
 
+def _contract(name, revision):
+    prefix = f"{revision}:features/{name}/"
+    identity = {}
+    for key, filename in (("spec_blob", "spec.md"), ("acceptance_blob", "acceptance.py")):
+        identity[key] = _git("rev-parse", "--verify", prefix + filename)
+    validate_baseline(json.loads(_git("cat-file", "blob", prefix + "baseline.json")), identity)
+
+
 def start(name):
-    folder = feature_path(name)
+    feature_path(name)
     branch = f"epic/{name}"
     try:
         existing = _open(name)
-    except ValueError as error:
-        if str(error) != f"Unknown feature {name}":
-            raise
+    except UnknownFeature:
+        pass
     else:
+        _contract(name, "refs/heads/" + existing["branch"])
         return {"feature": name, "branch": existing["branch"], "created": False}
     if _git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("Commit the approved spec and start from a clean worktree.")
-    _baseline(folder / "baseline.json", _identity(folder))
-    for file in ("spec.md", "baseline.json", "acceptance.py"):
-        _git("cat-file", "-e", f"HEAD:features/{name}/{file}")
+    head = _git("rev-parse", "HEAD")
+    _contract(name, head)
     if _git("for-each-ref", "--format=%(refname)", f"refs/heads/{branch}"):
         raise ValueError(f"Branch {branch} already exists. Inspect it before using feature create.")
-    head = _git("rev-parse", "HEAD")
     _git("branch", "--no-track", branch, head)
     try:
         run(Namespace(group="feature", action="create", name=name, branch=branch))
@@ -80,19 +88,3 @@ def next_actions(name=None):
                 }
             )
     return {"actions": sorted(actions, key=lambda a: PRIORITY.index(a["action"]))}
-
-
-def render(data):
-    if "actions" not in data:
-        return f"{data['feature']} · {data['branch']} · {'started' if data['created'] else 'registered'}"
-    lines = []
-    for row in data["actions"]:
-        line = f"{row['feature']}  {row['branch']}  {row['action']}"
-        if "id" in row:
-            line += f"  {row['id']}  {row['title']}"
-            if row["owner"]:
-                line += f"  ({row['owner']})"
-            if row["waiting_on"]:
-                line += "  needs " + ", ".join(f"{k} ({v})" for k, v in row["waiting_on"].items())
-        lines.append(" ".join(line.splitlines()))
-    return "\n".join(lines) or "No open features."

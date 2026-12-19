@@ -107,7 +107,7 @@ def verification_command(args: argparse.Namespace) -> int:
 def main() -> int:
     args = parser().parse_args()
     if args.group == "next" or (args.group == "feature" and args.action == "start"):
-        from .orchestration import next_actions, render, start
+        from .orchestration import next_actions, start
 
         try:
             result = next_actions(args.feature) if args.group == "next" else start(args.name)
@@ -117,7 +117,14 @@ def main() -> int:
             else:
                 print(f"seshat: {exc}", file=sys.stderr)
             return 2
-        print(json.dumps(result) if args.json else render(result))
+        if args.json:
+            print(json.dumps(result))
+        else:
+            from rich.console import Console
+
+            from .display import handoff
+
+            handoff(result, Console(highlight=False))
         return 0
     if args.group == "feature" and args.action in {"verify", "baseline", "diff"}:
         return verification_command(args)

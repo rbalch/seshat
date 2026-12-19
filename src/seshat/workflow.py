@@ -139,9 +139,13 @@ def _view(feature, task):
     )
 
 
+class UnknownFeature(ValueError):
+    """This feature has no local records."""
+
+
 def _feature(features, name):
     if name not in features:
-        raise ValueError(f"Unknown feature {name}")
+        raise UnknownFeature(f"Unknown feature {name}")
     return features[name]
 
 
