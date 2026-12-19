@@ -1,0 +1,23 @@
+[project]
+name = "seshat"
+version = "0.1.0.dev0"
+description = "Local task tracking for people and coding agents"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = ["rich>=14,<16"]
+
+[project.scripts]
+seshat = "seshat.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.4,<10", "ruff>=0.15,<1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP"]
