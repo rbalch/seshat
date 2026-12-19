@@ -52,7 +52,7 @@ Fix the first mistake. For each rule action, read the related findings and check
 
 - At two distinct mistakes, `warn`. Include the warning and earlier corrections in relevant builder briefs.
 - At three, `promote`. Confirm the cited rule applies. Search project tests and lint rules for a check to reuse or extend. If none fits, add a check. Include it in the normal project checks and the same implementation PR. An agreed rule needs no extra approval. Leave specs, acceptance checks and baselines intact.
-- For `investigate`, reproduce the escape, repair the check and link the new finding in the existing decision.
+- For `investigate`, reproduce the mistake, repair the check and link the new finding in the existing decision. If the report names a rule from another feature, use `seshat findings --json` to inspect its history. Every control on the branch must pass and every investigation must close before review.
 
 Commit one decision in `ledger/controls/RULE.json`. Include `rule`, `source`, `decision` explaining reuse or addition, `findings` with IDs for at least three distinct checkable mistakes, `target` naming the real check and `proof` with a repository-relative Python test path.
 

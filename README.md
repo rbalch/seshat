@@ -66,7 +66,7 @@ Run `seshat findings` to look up prior mistakes and corrections. Reviewers can r
 
 `seshat next` reads the registered branch's committed ledger. It warns on the second distinct mistake under a written rule. On the third, the agent reuses or adds a project check in the same PR. It records the decision under `ledger/controls/`. Advice and proposed policies stay separate.
 
-In a trusted checkout, run `seshat control verify RULE` to test the check against a bad example and a good one in your working tree. The feature report reruns both examples separately from the original comparison. See the [ledger spec](features/ledger/spec.md) for the JSON fields, examples and exit codes.
+In a trusted checkout, run `seshat control verify RULE` to test the check against a bad example and a good one in your working tree. The feature report checks every control on the branch, even when the current feature has no findings for that rule. It runs proofs separately from the original comparison. A broken control or an open investigation blocks readiness. After a repair, link the finding in the control decision. Dismiss false alarms with a reason. See the [ledger spec](features/ledger/spec.md) for the JSON fields, examples and exit codes.
 
 ## Write checks by hand
 

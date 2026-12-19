@@ -7,13 +7,13 @@ from .repository import _git
 from .runner import run_proof
 
 
-def _action(rows, count, control, local):
+def _action(rows, count, control, mistakes):
     if control:
         linked = set(control["findings"])
         known = {row["occurrence"] for row in rows if row["id"] in linked}
-        if any(row["occurrence"] not in known for row in local):
+        if any(row["occurrence"] not in known for row in mistakes):
             return "investigate"
-    elif any(row["kind"] == "checkable" for row in local):
+    elif any(row["kind"] == "checkable" for row in mistakes):
         if count >= 3:
             return "promote"
         if count == 2:
@@ -21,19 +21,21 @@ def _action(rows, count, control, local):
     return None
 
 
-def feature_rules(name, revision):
-    """Show local findings alongside counts and decisions from the whole project."""
+def feature_rules(name, revision, *, all_controls=False):
+    """Keep findings local. Reports also check every control on the branch."""
     rules = ledger.findings(revision)
     controls = ledger.controls(revision)
-    for rule, group in rules.items():
+    for rule in sorted(rules.keys() | controls.keys()):
+        group = rules.get(rule, {"count": 0, "false_alarms": 0, "findings": []})
+        control = controls.get(rule)
         rows = group["findings"]
         local = [row for row in rows if row["feature"] == name]
-        if not local:
+        if not local and not (all_controls and control):
             continue
+        relevant = rows if all_controls and control else local
         mistakes = [
-            row for row in local if row["kind"] in {"checkable", "covered"} and "dismissed" not in row
+            row for row in relevant if row["kind"] in {"checkable", "covered"} and "dismissed" not in row
         ]
-        control = controls.get(rule)
         entry = {**group, "findings": local, "control": control}
         entry["action"] = _action(rows, group["count"], control, mistakes)
         yield rule, entry, rows
@@ -74,7 +76,7 @@ def verify(rule):
 def review_rules(name, revision, reasons):
     rules = {}
     code = 0
-    for rule, entry, rows in feature_rules(name, revision):
+    for rule, entry, rows in feature_rules(name, revision, all_controls=True):
         rules[rule] = entry
         if entry["control"]:
             proof, status = _prove(rule, entry["control"], rows, revision)
@@ -82,6 +84,9 @@ def review_rules(name, revision, reasons):
             if status:
                 reasons.append(f"{rule}: {proof['error']}")
                 code = max(code, status)
+        if entry["action"] == "investigate":
+            reasons.append(f"{rule} has an unresolved investigation. Repair the check and link the finding.")
+            code = max(code, 1)
         elif entry["action"] == "promote":
             reasons.append(f"{rule} needs a project check for {entry['count']} distinct mistakes.")
             code = max(code, 1)
