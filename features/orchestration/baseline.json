@@ -1,0 +1,12 @@
+{
+  "revision": "646e4142077f862b65245072733d9ba5539a259c",
+  "dirty": true,
+  "spec_blob": "276900555c588bdf7d0c7b64c2cdb531d78c8efd",
+  "acceptance_blob": "7789c53c4b1e026e0b9e2ab37707de6e34b2c6dc",
+  "scenarios": {
+    "test_guardrails": "failed",
+    "test_priorities": "failed",
+    "test_report": "failed",
+    "test_resume": "failed"
+  }
+}
