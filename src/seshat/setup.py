@@ -18,6 +18,9 @@ def install(client: str) -> dict:
     ]
     allowed = {root / folder / "skills" / "seshat" / "SKILL.md" for folder in CLIENTS.values()}
     for target in targets:
+        # Seshat's own checkout links both clients to the packaged source.
+        if target.resolve() == root / "src/seshat/skills/seshat/SKILL.md" and target.is_file():
+            continue
         # new-project links .agents/skills to .claude/skills.
         if (
             target.resolve() not in allowed

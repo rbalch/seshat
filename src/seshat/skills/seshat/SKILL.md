@@ -16,7 +16,7 @@ Use this repository's instructions and base branch. Use `seshat` on PATH or this
 
 ## Build or resume
 
-Read the agreed spec and baseline. Inspect `seshat tasks --feature NAME --json` before planning. A fresh clone has no task records. Check Git and any open PRs before recreating work. One orchestrator owns each feature. Use an epic branch containing the spec. Register it once with `seshat feature create NAME --branch BRANCH`.
+Read the agreed spec and baseline. Inspect `seshat tasks --json` before planning. For a known name use `seshat tasks --feature NAME --json` to include closed records. Only an explicit unknown-feature error means the name is available. Never replace a broken store. A fresh clone has no task records. Check Git and any open PRs before recreating work. One orchestrator owns each feature. Use an epic branch containing the spec. If the feature has no record, register it once with `seshat feature create NAME --branch BRANCH`.
 
 Create one task at a time, prerequisites first. Send a JSON object on stdin to `seshat task create --feature NAME --brief -`. Give each task a clone-wide unique ID. Example:
 

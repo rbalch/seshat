@@ -66,6 +66,14 @@ class Acceptance(unittest.TestCase):
     Path("greeting").touch()
     report = json.loads(command("feature", "diff", "hello", "--json"))
     assert report["improved"] == ["test_greet"]
+    assert report["dirty"] is True
+    assert "uncommitted changes" in command("feature", "verify", "hello")
+    subprocess.run(["git", "add", "."], check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "-qm", "hello"],
+        check=True,
+    )
+    assert not json.loads(command("feature", "verify", "hello", "--json"))["dirty"]
 
 
 def test_shared_skill_directory(command):

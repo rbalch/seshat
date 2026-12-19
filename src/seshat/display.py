@@ -131,10 +131,11 @@ def verification(report: dict, action: str, console: Console) -> None:
     before = report.get("before", {})
     palette = {"passed": "#84d6ac", "failed": CORAL, "blocked": GOLD}
     console.print(_text("◆  S E S H A T", GOLD), _text(f" /  {report['feature']} · {action}", AQUA))
+    revision = report["revision"][:8]
     if before:
-        console.print(
-            _text(f"{report['starting_revision'][:8]} → {report['revision'][:8]} (working tree)", MUTED)
-        )
+        revision = f"{report['starting_revision'][:8]} → {revision}"
+    label = "uncommitted changes" if report["dirty"] else "clean working tree"
+    console.print(_text(f"{revision} · {label}", GOLD if report["dirty"] else MUTED))
     console.print(
         Text("  ·  ", style=MUTED).join(_text(f"{counts[s]} {s}", color) for s, color in palette.items())
     )

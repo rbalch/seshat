@@ -67,17 +67,18 @@ def measure(action: str, name: str, cli: Path) -> tuple[dict, int]:
     identity = _identity(folder)
     revision = _git("rev-parse", "HEAD")
     saved = _baseline(path, identity) if action == "diff" else None
+    dirty = bool(_git("status", "--porcelain", "--untracked-files=normal"))
     results = run_suite(folder.parent.parent, folder / "acceptance.py", cli)
     if identity != _identity(folder) or revision != _git("rev-parse", "HEAD"):
         raise ValueError("The revision or agreed files changed during verification.")
     current = results["scenarios"]
     counts = {s: list(current.values()).count(s) for s in OUTCOMES}
-    report = {"feature": name, "revision": revision, **identity, **results, "counts": counts}
+    report = {"feature": name, "revision": revision, "dirty": dirty, **identity, **results, "counts": counts}
     if action == "baseline":
         if "test_define_the_outcome" in current and current["test_define_the_outcome"] == "blocked":
             raise ValueError("Replace the starter check before recording a baseline.")
         # Keep failure logs out of Git. They may contain local paths or sensitive output.
-        _save(path, {"revision": revision, **identity, "scenarios": current})
+        _save(path, {"revision": revision, "dirty": dirty, **identity, "scenarios": current})
         return report, 0
     if saved is not None:
         before = saved["scenarios"]
