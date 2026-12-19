@@ -10,10 +10,16 @@ from pathlib import Path
 from .store import run
 
 
+class CommandParser(argparse.ArgumentParser):
+    def error(self, message):
+        if "--json" in sys.argv and sys.argv[1:2] == ["feature"]:
+            print(json.dumps({"error": message}))
+            self.exit(2)
+        super().error(message)
+
+
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(
-        prog="seshat", description="Plan tasks and verify features across Git worktrees."
-    )
+    root = CommandParser(prog="seshat", description="Plan tasks and verify features across Git worktrees.")
     groups = root.add_subparsers(dest="group", required=True)
     tasks = groups.add_parser("tasks", help="Show all open features and tasks")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")

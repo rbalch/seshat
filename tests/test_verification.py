@@ -49,3 +49,13 @@ def test_invalid_fields(suite, change):
     path.write_text(json.dumps(json.loads(path.read_text()) | change))
     with pytest.raises(ValueError):
         check("diff", {"a": "passed"})
+
+
+def test_json_parser_error(monkeypatch, capsys):
+    from seshat.cli import main
+
+    monkeypatch.setattr("sys.argv", ["seshat", "feature", "verify", "--json"])
+    with pytest.raises(SystemExit) as result:
+        main()
+    assert result.value.code == 2
+    assert "error" in json.loads(capsys.readouterr().out)
