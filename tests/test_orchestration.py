@@ -53,3 +53,41 @@ def test_resume_checks_registered_branch(repo):
     _git("switch", "-q", "main")
     with pytest.raises(ValueError, match="baseline"):
         flow.start("sample")
+
+
+def test_handoff_order_and_cancellation(monkeypatch):
+    sample = {
+        "name": "abc",
+        "branch": "custom",
+        "tasks": [
+            {
+                "stage": "blocked",
+                "id": "A",
+                "owner": None,
+                "title": "A",
+                "dependency_stages": {"B": "canceled"},
+            },
+            {"stage": "approved", "id": "C", "owner": "b", "title": "C", "dependency_stages": {}},
+        ],
+    }
+    monkeypatch.setattr(flow, "_features", lambda: [sample])
+    rows = flow.next_actions()["actions"]
+    assert [r["action"] for r in rows] == ["integrate", "replan"]
+    assert rows[1]["waiting_on"] == {"B": "canceled"}
+
+
+def test_report_rechecks_commits(repo, monkeypatch):
+    from seshat import verification
+
+    flow.start("sample")
+    _git("switch", "-q", "epic/sample")
+    monkeypatch.setattr(
+        flow,
+        "_open",
+        lambda name: {"branch": "epic/sample", "tasks": [{"id": "A", "stage": "done", "commit": "f" * 40}]},
+    )
+    monkeypatch.setattr(verification, "measure", lambda *args: ({"dirty": False}, 0))
+    report, code = flow.report("sample", "seshat")
+    assert code == 1
+    assert not report["ready"]
+    assert "A:" in report["reasons"][0]

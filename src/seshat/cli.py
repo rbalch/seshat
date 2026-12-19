@@ -37,6 +37,9 @@ def parser() -> argparse.ArgumentParser:
     start = features.add_parser("start", help="Create an epic branch or resume local work")
     start.add_argument("name")
     start.add_argument("--json", action="store_true")
+    report = features.add_parser("report", help="Prepare Markdown or JSON evidence from the epic branch")
+    report.add_argument("name")
+    report.add_argument("--json", action="store_true")
     starter = features.add_parser("draft", help="Create a new spec and starter check")
     starter.add_argument("name")
     starter.add_argument("--idea", default="")
@@ -106,11 +109,17 @@ def verification_command(args: argparse.Namespace) -> int:
 
 def main() -> int:
     args = parser().parse_args()
-    if args.group == "next" or (args.group == "feature" and args.action == "start"):
-        from .orchestration import next_actions, start
+    if args.group == "next" or (args.group == "feature" and args.action in {"start", "report"}):
+        from .orchestration import markdown, next_actions, report, start
 
         try:
-            result = next_actions(args.feature) if args.group == "next" else start(args.name)
+            code = 0
+            if args.group == "next":
+                result = next_actions(args.feature)
+            elif args.action == "report":
+                result, code = report(args.name, Path(sys.argv[0]).absolute())
+            else:
+                result = start(args.name)
         except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as exc:
             if args.json:
                 print(json.dumps({"error": str(exc)}))
@@ -119,13 +128,15 @@ def main() -> int:
             return 2
         if args.json:
             print(json.dumps(result))
+        elif "ready" in result:
+            print(markdown(result))
         else:
             from rich.console import Console
 
             from .display import handoff
 
             handoff(result, Console(highlight=False))
-        return 0
+        return code
     if args.group == "feature" and args.action in {"verify", "baseline", "diff"}:
         return verification_command(args)
     try:

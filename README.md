@@ -34,17 +34,30 @@ $seshat Let me export the filtered orders as CSV. Keep the current sort order.
 
 The agent drafts examples, runs them against the starting code, and prepares a spec for review. After approval, ask it to resume the feature by name. The agent handles planning and review. The CLI tracks tasks and measures results. The CLI does not start agents on its own.
 
+## Resume in a fresh session
+
+Open the same clone and run `seshat next`. It lists review, integration, and build work without claiming a task or running project code. Give your agent the feature name to resume. Another clone has the spec and baseline but no local task history.
+
+| Command | What it does |
+| --- | --- |
+| `seshat feature start NAME` | Creates an epic branch from a clean, committed spec or returns the registered branch. Switch to that branch to work. |
+| `seshat next --feature NAME` | Shows owners, blockers, and the next actions for this feature. |
+| `seshat feature report NAME` | Reruns checks on the epic branch and prints Markdown for review. It leaves the PR and merge to the caller. |
+
+Add `--json` for agent use. See the [handoff contract](features/orchestration/spec.md) for readiness conditions.
+
 ## See a real comparison
 
-From this checkout, try the two suites that ship with Seshat.
+From this checkout, try the three suites that ship with Seshat.
 
 ```sh
 uv run seshat feature diff tasks
 uv run seshat feature diff verification
+uv run seshat feature diff orchestration
 uv run seshat tasks
 ```
 
-The first two commands compare current behavior against the original results. The third shows open tasks in this clone. Add `--json` to any of the three for scripts or agents.
+The first three commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
 
 ## Write checks by hand
 

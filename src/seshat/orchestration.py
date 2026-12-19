@@ -88,3 +88,85 @@ def next_actions(name=None):
                 }
             )
     return {"actions": sorted(actions, key=lambda a: PRIORITY.index(a["action"]))}
+
+
+def report(name, cli):
+    """Check readiness against the registered branch, even after a restart."""
+    from .repository import integrated_commit
+    from .verification import measure
+
+    feature = _open(name)
+    branch = feature["branch"]
+    if _git("branch", "--show-current") != branch:
+        raise ValueError(f"Run this report on the registered branch {branch}.")
+    _contract(name, "HEAD")
+    verification, code = measure("diff", name, cli)
+    if _git("branch", "--show-current") != branch or _open(name) != feature:
+        raise ValueError("Branch or task state changed during verification. Retry the report.")
+    reasons = []
+    if verification["dirty"] or _git("status", "--porcelain", "--untracked-files=normal"):
+        reasons.append("Commit or set aside outstanding edits before review.")
+    if code:
+        reasons.append("Resolve remaining verification gaps.")
+    tasks = feature["tasks"]
+    if not any(task["stage"] == "done" for task in tasks):
+        reasons.append("No task has landed yet.")
+    for task in tasks:
+        if task["stage"] == "done":
+            try:
+                integrated_commit(branch, task["commit"])
+            except ValueError as exc:
+                reasons.append(f"{task['id']}: {exc}")
+        elif task["stage"] != "canceled":
+            reasons.append(f"{task['id']} is {task['stage']}.")
+    data = {
+        "feature": name,
+        "branch": branch,
+        "ready": not reasons,
+        "reasons": reasons,
+        "tasks": tasks,
+        "verification": verification,
+    }
+    return data, code or int(bool(reasons))
+
+
+def _literal(text):
+    """Keep free text in the report on one line and out of Markdown markup."""
+    import re
+
+    clean = "".join(ch if ch.isprintable() else " " for ch in text)
+    return re.sub(r"([\\`*_<>{}\[\]#|~])", r"\\\1", clean)
+
+
+def markdown(data):
+    checks = data["verification"]
+    lines = [
+        f"## {_literal(data['feature'])} — {'Ready for review' if data['ready'] else 'Work remains'}",
+        "",
+        f"Branch: {_literal(data['branch'])}",
+        "",
+    ]
+    lines.extend(f"- {_literal(reason)}" for reason in data["reasons"])
+    lines.extend(
+        [
+            "",
+            "### Verification",
+            "",
+            f"{checks['starting_revision'][:8]} → {checks['revision'][:8]}",
+            "",
+            "| Scenario | Before | Now |",
+            "| --- | --- | --- |",
+        ]
+    )
+    for key, status in checks["scenarios"].items():
+        lines.append(f"| {_literal(key)} | {checks['before'][key]} | {status} |")
+    lines.extend(["", "### Work and review", ""])
+    for task in data["tasks"]:
+        row = f"- {task['id']} · {_literal(task['title'])} · {task['stage']}"
+        if task["owner"]:
+            row += " · " + _literal(task["owner"])
+        if task["commit"]:
+            row += " · " + task["commit"][:10]
+        lines.append(row)
+        lines.extend("  - " + _literal(note) for note in task["notes"])
+    return "\n".join(lines)
