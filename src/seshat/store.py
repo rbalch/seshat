@@ -13,12 +13,28 @@ from .workflow import BRIEF_FIELDS, STATE_FIELDS, execute, validate_store
 DB = "tasks.sqlite3"
 
 
-def _load(db: sqlite3.Connection) -> dict:
+def _load(db: sqlite3.Connection, *, reading: bool) -> dict:
+    # Keep views read-only. Upgrade the original schema inside the first write transaction.
+    columns = [row[1] for row in db.execute("PRAGMA table_info(features)")]
+    legacy = columns == ["name", "branch", "closed"]
+    if legacy and not reading:
+        db.execute("ALTER TABLE features ADD COLUMN pr TEXT")
+        db.execute("ALTER TABLE features ADD COLUMN review_commit TEXT")
     features = {}
-    for name, branch, closed in db.execute("SELECT name, branch, closed FROM features"):
+    review = "NULL, NULL" if legacy and reading else "pr, review_commit"
+    for name, branch, closed, pr, commit in db.execute(
+        f"SELECT name, branch, closed, {review} FROM features"
+    ):
         if closed not in (0, 1):
             raise ValueError(f"Invalid closure flag for {name}")
-        features[name] = {"name": name, "branch": branch, "closed": bool(closed), "tasks": {}}
+        features[name] = {
+            "name": name,
+            "branch": branch,
+            "closed": bool(closed),
+            "pr": pr,
+            "review_commit": commit,
+            "tasks": {},
+        }
     for key, name, brief, state in db.execute("SELECT id, feature, brief, state FROM tasks"):
         inputs, progress = json.loads(brief), json.loads(state)
         if name not in features or not isinstance(inputs, dict) or not isinstance(progress, dict):
@@ -34,9 +50,13 @@ def _save(db: sqlite3.Connection, features: dict) -> None:
     validate_store(features)
     for name, feature in features.items():
         db.execute(
-            """INSERT INTO features VALUES (?, ?, ?)
-            ON CONFLICT(name) DO UPDATE SET closed=excluded.closed WHERE closed != excluded.closed""",
-            (name, feature["branch"], feature["closed"]),
+            """INSERT INTO features (name, branch, closed, pr, review_commit)
+            VALUES (:name, :branch, :closed, :pr, :review_commit)
+            ON CONFLICT(name) DO UPDATE SET closed=excluded.closed, pr=excluded.pr,
+                review_commit=excluded.review_commit
+            WHERE closed != excluded.closed OR pr IS NOT excluded.pr
+                OR review_commit IS NOT excluded.review_commit""",
+            feature,
         )
         for key, task in feature["tasks"].items():
             brief = json.dumps({k: task[k] for k in BRIEF_FIELDS}, sort_keys=True)
@@ -56,7 +76,8 @@ def _initialize(folder: Path) -> None:
         staging.mkdir(mode=0o700)
         with closing(sqlite3.connect(staging / DB)) as db:
             db.executescript("""
-                CREATE TABLE features(name TEXT PRIMARY KEY, branch TEXT NOT NULL, closed INTEGER NOT NULL);
+                CREATE TABLE features(name TEXT PRIMARY KEY, branch TEXT NOT NULL, closed INTEGER NOT NULL,
+                                      pr TEXT, review_commit TEXT);
                 CREATE TABLE tasks(id TEXT PRIMARY KEY, feature TEXT NOT NULL REFERENCES features(name),
                                    brief TEXT NOT NULL, state TEXT NOT NULL);
             """)
@@ -82,7 +103,7 @@ def run(args: Namespace) -> dict:
         # Reserve the writer slot before reading state or checking a claim.
         db.execute("BEGIN" if reading else "BEGIN IMMEDIATE")
         try:
-            features = _load(db)
+            features = _load(db, reading=reading)
         except (ValueError, TypeError, sqlite3.Error, RecursionError) as exc:
             raise ValueError(f"Invalid task database at {path}: {exc}") from exc
         result = execute(features, args)

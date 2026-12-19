@@ -81,6 +81,10 @@ def dashboard(data: dict, console: Console) -> None:
         heading = _text(feature["name"], AQUA)
         if feature["closed"]:
             heading.append("  closed", MUTED)
+        elif feature.get("awaiting_review"):
+            heading.append("  awaiting review", GOLD)
+        if pr := feature.get("pr"):
+            heading.append(_text("  PR #" + pr.rsplit("/", 1)[-1], AQUA))
         heading.append("   ").append(_text(feature["branch"], MUTED))
         console.print()
         console.print(heading)
@@ -171,9 +175,11 @@ def handoff(data: dict, console: Console) -> None:
         console.print("No open features.")
     for row in data["actions"]:
         label = row["action"]
-        line = _text(f"{label:<12}", CORAL if label in {"blocked", "replan"} else AQUA)
+        line = _text(f"{label:<13}", CORAL if label in {"blocked", "replan"} else AQUA)
         line.append(_text(row["feature"] + "  ", GOLD))
         line.append(_text(row["branch"], MUTED))
+        if "pr" in row:
+            line.append(_text("  " + row["pr"], AQUA))
         if "rule" in row:
             line.append(_text(f"  {row['rule']}  count {row['count']}", GOLD))
         if "id" in row:

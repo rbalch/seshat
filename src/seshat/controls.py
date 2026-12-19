@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from . import ledger
-from .repository import _git
+from .repository import _git, branch_tip
 from .runner import run_proof
 
 
@@ -42,7 +42,7 @@ def feature_rules(name, revision, *, all_controls=False):
 
 
 def rule_actions(name, branch):
-    revision = _git("show-ref", "--verify", "--hash", f"refs/heads/{branch}")
+    revision = branch_tip(branch)
     return [
         {"rule": rule, "action": entry["action"], "count": entry["count"]}
         for rule, entry, _ in feature_rules(name, revision)
