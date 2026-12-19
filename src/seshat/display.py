@@ -170,6 +170,7 @@ def handoff(data: dict, console: Console) -> None:
     for row in data["actions"]:
         label = row["action"]
         line = _text(f"{label:<10}", CORAL if label in {"blocked", "replan"} else AQUA)
+        line.append(_text(row["feature"] + "  ", GOLD))
         line.append(_text(row["branch"], MUTED))
         if "id" in row:
             line.append(_text("  " + row["id"], GOLD))
