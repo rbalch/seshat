@@ -1,0 +1,10 @@
+{
+  "feature": "feature-discovery",
+  "kind": "checkable",
+  "source": "features/feature-discovery/spec.md",
+  "rule": "independent-task-actions",
+  "occurrence": "discovery-path-decoding",
+  "evidence": "An unrelated filename with non-UTF-8 bytes hid all discoveries and start actions.",
+  "correction": "Tolerate undecodable names in Git listings and keep baseline validation strict.",
+  "id": "f97fd918aaa94f8ab13bdba72c884e0f"
+}
