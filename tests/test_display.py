@@ -89,3 +89,17 @@ def test_detail_includes_brief_and_notes():
         "Reviewer requested a fix",
     ]:
         assert token in out
+
+
+def test_discovery_in_narrow_terminal():
+    data = board(task())
+    data["discovery"] = [
+        {"name": "orders", "status": "ready"},
+        {"name": "stock", "status": "check_existing"},
+        {"name": "sales", "status": "invalid", "reason": "Missing [red]spec.md\x1b[2J"},
+    ]
+    out = render(dashboard, data, width=32, no_color=True)
+    assert "\x1b" not in out
+    assert all(len(line) <= 32 for line in out.splitlines())
+    for token in ("S-05", "Ready to implement", "orders", "Check existing work", "stock", "[red]spec.md"):
+        assert token in out

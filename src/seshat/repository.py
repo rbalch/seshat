@@ -1,12 +1,22 @@
 """Read Git's local refs without switching branches or merging code."""
 
+import os
 import re
 import subprocess
 from pathlib import Path
 
 
-def _git(*args: str) -> str:
-    result = subprocess.run(["git", *args], check=False, capture_output=True, text=True, timeout=15)
+def _git(*args: str, errors: str = "strict") -> str:
+    # Reading objects in a partial clone must not trigger a fetch.
+    result = subprocess.run(
+        ["git", *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        errors=errors,
+        timeout=15,
+        env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+    )
     if result.returncode:
         raise ValueError(result.stderr.strip() or "Git could not resolve the requested revision.")
     return result.stdout.rstrip("\n")
