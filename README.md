@@ -36,7 +36,11 @@ The agent drafts examples, runs them against the starting code, and prepares a s
 
 ## Resume in a fresh session
 
-Open the same clone and run `seshat next`. It lists review, integration, and build work without claiming a task or running project code. Give your agent the feature name to resume. Another clone has the spec and baseline but no local task history.
+Run `seshat tasks` to see local work and specs ready to implement. Run `seshat next` or ask your agent what comes next. Even a fresh clone can show work after a spec merges. The views never fetch, run checks or claim tasks.
+
+Seshat reads the last fetched `origin/HEAD`. To choose a different base, run `git config seshat.base refs/remotes/origin/develop`. Without either ref, Seshat shows local work only. A missing configured ref raises an error and leaves local work visible.
+
+A complete spec on the base can start. If a local or fetched epic already exists, inspect its commits and PR first. A result on the base marks work complete. Unfinished tasks still appear with a conflict warning, and linked PRs still need a merge check. Use `seshat tasks --all` for history or `seshat tasks --feature NAME` for one feature.
 
 | Command | What it does |
 | --- | --- |
@@ -59,7 +63,7 @@ On resume, the agent checks GitHub for a merge at the recorded PR head, includin
 
 ## See a real comparison
 
-From this checkout, try the five suites that ship with Seshat.
+From this checkout, try the suites for the six implemented features.
 
 ```sh
 uv run seshat feature diff tasks
@@ -67,10 +71,11 @@ uv run seshat feature diff verification
 uv run seshat feature diff orchestration
 uv run seshat feature diff ledger
 uv run seshat feature diff review-feedback
+uv run seshat feature diff feature-discovery
 uv run seshat tasks
 ```
 
-The first five commands compare current behavior against the original results. The last shows open tasks in this clone. Add `--json` to any of them for scripts or agents.
+The first six commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
 
 ## Turn review findings into checks
 

@@ -45,8 +45,9 @@ def parser() -> argparse.ArgumentParser:
     proof.add_argument("rule")
     for command in (findings, record, dismiss, proof):
         command.add_argument("--json", action="store_true")
-    tasks = groups.add_parser("tasks", help="Show all open features and tasks")
+    tasks = groups.add_parser("tasks", help="Show open tasks and approved specs")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
+    tasks.add_argument("--all", action="store_true", help="Include completed and closed features")
     tasks.add_argument("--json", action="store_true")
 
     features = groups.add_parser("feature", help="Manage an epic and its review").add_subparsers(
@@ -191,14 +192,18 @@ def main() -> int:
     try:
         if args.group == "task" and args.action == "create":
             args.brief = json.load(sys.stdin)
-        if args.group == "init":
+        if args.group == "tasks":
+            from .orchestration import task_view
+
+            result = task_view(args.feature, history=args.all or args.feature is not None)
+        elif args.group == "init":
             result = install(args.client)
         elif args.group == "feature" and args.action == "draft":
             result = draft(args.name, args.idea)
         else:
             result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
-        if args.group == "feature" and getattr(args, "json", False):
+        if args.group in {"feature", "tasks"} and getattr(args, "json", False):
             print(json.dumps({"error": str(exc)}))
         else:
             print(f"seshat: {exc}", file=sys.stderr)
@@ -214,4 +219,4 @@ def main() -> int:
 
         render = dashboard if args.group == "tasks" else detail
         render(result, Console(highlight=False))
-    return 0
+    return 1 if "error" in result else 0

@@ -164,3 +164,49 @@ def test_missing_review_branch_keeps_other_actions_and_history(repo, legacy):
     assert {"action": "plan", "feature": "other", "branch": "other"} in result["actions"]
     with pytest.raises(ValueError, match="handoff"):
         feature("close", merged_pr=PR)
+
+
+def test_base_result_preserves_review_until_local_close(repo, legacy, tmp_path):
+    feature("reopen")
+    head = repo("rev-parse", "HEAD")
+    feature("review", pr=PR, commit=head)
+    folder = tmp_path / "features/demo"
+    folder.mkdir(parents=True)
+    (folder / "result.md").write_text("Delivered")
+    repo("switch", "-qc", "main")
+    repo("add", "features")
+    repo("-c", "user.name=Demo", "-c", "user.email=a@example.invalid", "commit", "-qm", "result")
+    repo("config", "seshat.base", "refs/heads/main")
+    before = legacy.read_bytes()
+    assert orchestration.task_view()["features"][0]["awaiting_review"]
+    for name in (None, "demo"):
+        assert orchestration.next_actions(name)["actions"] == [
+            {"action": "await_review", "feature": "demo", "branch": "epic/demo", "pr": PR}
+        ]
+    assert legacy.read_bytes() == before
+    feature("close", merged_pr=PR)
+    assert orchestration.task_view() == {"features": []}
+    assert orchestration.next_actions() == {"actions": []}
+    history = orchestration.task_view(history=True)
+    assert history["features"][0]["review_commit"] == head
+    assert history["discovery"] == [{"name": "demo", "status": "complete"}]
+
+
+def test_base_result_hides_finished_work_without_closing_it(repo, legacy, tmp_path):
+    feature("reopen")
+    folder = tmp_path / "features/demo"
+    folder.mkdir(parents=True)
+    (folder / "result.md").write_text("Delivered")
+    repo("add", "features")
+    repo("-c", "user.name=Demo", "-c", "user.email=a@example.invalid", "commit", "-qm", "result")
+    repo("update-ref", "refs/remotes/origin/HEAD", "HEAD")
+    assert orchestration.task_view() == {"features": []}
+    assert orchestration.next_actions("demo") == {"actions": []}
+    assert not dashboard()["closed"]
+
+
+def test_missing_base_stays_visible_for_closed_feature(repo, legacy):
+    repo("config", "seshat.base", "refs/heads/absent")
+    result = orchestration.next_actions("demo")
+    assert "refs/heads/absent" in result["error"]
+    assert result["actions"] == []

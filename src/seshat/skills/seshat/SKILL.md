@@ -5,13 +5,23 @@ description: Start a Seshat feature, resume an approved spec, address PR feedbac
 
 # Seshat
 
-Use this repository's instructions and base branch. Use `seshat` on PATH or this checkout's `.venv/bin/seshat`. Run commands from the project root. Keep the user's changes intact. A request for status only needs `seshat tasks --json` and the relevant task details. Verification, comparisons, reports and control proofs run project code. Use them only in trusted checkouts.
+Use this repository's instructions and base branch. Use `seshat` on PATH or this checkout's `.venv/bin/seshat`. Run commands from the project root. Keep the user's changes intact. For status, read `seshat tasks --json` and the relevant task details. Verification, comparisons, reports and control proofs run project code. Use them only in trusted checkouts.
 
 ## Keep the main checkout on its current branch
 
 Leave the user's main checkout on the branch you found it on (normally `develop` here). Use separate linked worktrees in the same clone for spec drafts, implementation and PR fixes. They share local task history. Never switch, stash or reset the main checkout to make room.
 
 Check `git worktree list` and existing branches first. Resume in the feature's worktree after checking ownership and local edits. For an existing branch without a worktree, use `git worktree add PATH BRANCH`. Choose a separate path outside the main checkout. Run edits, tests and commits from that worktree's root. When developing Seshat, use `uv run seshat` there to test that branch's code.
+
+## Find work
+
+When asked what comes next, read `seshat tasks --json` and `seshat next --json`. Explain the choices and wait for the user to pick unless they already authorized work. A status request alone never starts or claims work. Use `tasks --all` for history or `--feature NAME` on either view to focus on one feature.
+
+Both views read local records and the last fetched base. Check `git config --get seshat.base` first. If unset, use `refs/remotes/origin/HEAD`. With neither, only local work appears. Report a missing configured ref or invalid spec and keep other work visible. Never infer approval from the current checkout.
+
+- For `start`, confirm the base revision and the project's approval rule. Check local tasks, worktrees, local and fetched branches, and open PRs before starting at that revision.
+- For `check_existing`, inspect the epic's commits and PR before deciding how to resume. Never start a second epic.
+- A base result with unfinished tasks signals a conflict. Check what landed and preserve those tasks. Follow the usual PR checks for linked work.
 
 ## Resume PR review
 

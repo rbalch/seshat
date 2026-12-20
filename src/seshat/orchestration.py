@@ -5,6 +5,7 @@ import subprocess
 from argparse import Namespace
 
 from .controls import review_rules, rule_actions
+from .discovery import discover
 from .repository import _git, require_branch
 from .store import run
 from .verification import feature_path, validate_baseline
@@ -12,7 +13,31 @@ from .workflow import UnknownFeature
 
 
 def _features(name=None):
-    return run(Namespace(group="tasks", feature=name))["features"]
+    return run(Namespace(group="tasks", feature=name, include_closed=True))["features"]
+
+
+def task_view(name=None, *, history=False):
+    """Combine local history and base evidence without registering discoveries."""
+    local = {row["name"]: row for row in _features() if name is None or row["name"] == name}
+    result = {"features": []}
+    try:
+        rows = discover(local, name)
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        result["error"] = str(exc)
+        rows = {}
+    if name is not None and not local and not rows and "error" not in result:
+        raise UnknownFeature(f"Unknown feature {name}")
+
+    for key, feature in local.items():
+        complete = rows.get(key, {}).get("status") == "complete"
+        if name is not None and feature["closed"] and not history and "error" not in result:
+            raise ValueError(f"Feature {name} is closed")
+        if history or (not feature["closed"] and (not complete or feature["pr"])):
+            result["features"].append(feature)
+    visible = [row for row in rows.values() if history or row["status"] != "complete"]
+    if visible:
+        result["discovery"] = visible
+    return result
 
 
 def _open(name):
@@ -70,6 +95,8 @@ PRIORITY = (
     "blocked",
     "report",
     "await_review",
+    "check_existing",
+    "start",
 )
 ACTIONS = {
     "approved": "integrate",
@@ -83,7 +110,14 @@ ACTIONS = {
 def next_actions(name=None):
     actions = []
     errors = []
-    for feature in [_open(name)] if name else _features():
+    view = task_view(name)
+    if "error" in view:
+        errors.append(view["error"])
+    for row in view.get("discovery", []):
+        if row["status"] in {"ready", "check_existing"}:
+            action = "start" if row["status"] == "ready" else "check_existing"
+            actions.append({"feature": row["name"], "branch": "epic/" + row["name"], "action": action})
+    for feature in view["features"]:
         context = {"feature": feature["name"], "branch": feature["branch"]}
         try:
             actions.extend({**context, **row} for row in rule_actions(feature["name"], feature["branch"]))

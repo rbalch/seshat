@@ -73,7 +73,9 @@ def _rows(tasks: list[dict], console: Console) -> None:
 
 def dashboard(data: dict, console: Console) -> None:
     console.print(Text("◆  S E S H A T", style=GOLD), Text("  /  Tasks", style=MUTED))
-    if not data["features"]:
+    if "error" in data:
+        console.print(_text(data["error"], CORAL))
+    if not data["features"] and not data.get("discovery"):
         console.print("No open features.")
     for feature in data["features"]:
         tasks = feature["tasks"]
@@ -99,6 +101,22 @@ def dashboard(data: dict, console: Console) -> None:
         console.print(summary)
         console.print(Text("─" * min(console.width, 112), style=MUTED))
         _rows(tasks, console)
+
+    for status, label, color in (
+        ("conflict", "Conflict · Base result with unfinished tasks", CORAL),
+        ("invalid", "Invalid specs", CORAL),
+        ("check_existing", "Check existing work", GOLD),
+        ("ready", "Ready to implement", AQUA),
+        ("complete", "Complete", MUTED),
+    ):
+        rows = [row for row in data.get("discovery", []) if row["status"] == status]
+        if rows:
+            console.print()
+            console.print(_text(label, color))
+            for row in rows:
+                console.print(_text("  " + row["name"]))
+                if reason := row.get("reason"):
+                    console.print(_text("    " + reason, MUTED))
 
 
 def detail(task: dict, console: Console) -> None:
@@ -172,10 +190,10 @@ def handoff(data: dict, console: Console) -> None:
     if "error" in data:
         console.print(_text(data["error"], CORAL))
     if not data["actions"]:
-        console.print("No open features.")
+        console.print("No next actions.")
     for row in data["actions"]:
         label = row["action"]
-        line = _text(f"{label:<13}", CORAL if label in {"blocked", "replan"} else AQUA)
+        line = _text(f"{label:<14} ", CORAL if label in {"blocked", "replan"} else AQUA)
         line.append(_text(row["feature"] + "  ", GOLD))
         line.append(_text(row["branch"], MUTED))
         if "pr" in row:

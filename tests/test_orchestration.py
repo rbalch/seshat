@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -55,9 +56,10 @@ def test_resume_checks_registered_branch(repo):
         flow.start("sample")
 
 
-def test_handoff_order_and_cancellation(monkeypatch):
+def test_handoff_order_and_cancellation(repo, monkeypatch):
     sample = {
         "name": "abc",
+        "closed": False,
         "branch": "custom",
         "tasks": [
             {
@@ -170,7 +172,7 @@ def test_report_checks_committed_evidence_and_scopes_findings(repo, monkeypatch)
 
 def test_next_preserves_independent_actions_on_ledger_error(repo, monkeypatch):
     flow.start("sample")
-    missing = {"name": "old", "branch": "epic/gone", "tasks": []}
+    missing = {"name": "old", "branch": "epic/gone", "tasks": [], "closed": False}
     features = [missing, *flow._features()]
     monkeypatch.setattr(flow, "_features", lambda: features)
     result = flow.next_actions()
@@ -208,7 +210,8 @@ def existing_control(repo, monkeypatch):
     _git("switch", "-q", "epic/sample")
     sha = _git("rev-parse", "HEAD")
     task = {"id": "A", "stage": "done", "commit": sha, "title": "Build", "owner": "b", "notes": []}
-    monkeypatch.setattr(flow, "_open", lambda name: {"name": name, "branch": "epic/sample", "tasks": [task]})
+    feature = {**flow._open("sample"), "tasks": [task]}
+    monkeypatch.setattr(flow, "_features", lambda name=None: [feature])
     checks = {"dirty": False, "revision": sha, "starting_revision": sha, "scenarios": {}}
     monkeypatch.setattr(verification, "measure", lambda *args: (checks, 0))
     finding = {
@@ -318,3 +321,59 @@ def test_investigation_blocks_report_even_when_proof_passes(existing_control, fe
     report, code = flow.report("sample", "seshat")
     assert report["ready"] and code == 0
     assert report["rules"]["positive"]["proof"]["passed"]
+
+
+@pytest.mark.parametrize("filename", ["spec.md", "acceptance.py", "baseline.json", "result.md"])
+@pytest.mark.parametrize("kind", ["empty", "link"])
+def test_discovery_requires_regular_nonempty_files(repo, filename, kind):
+    path = repo / filename
+    path.unlink(missing_ok=True)
+    if kind == "empty":
+        path.touch()
+    else:
+        path.symlink_to("elsewhere")
+    _git("add", ".")
+    # Even matching object IDs must not make a link or an empty file valid.
+    if filename in ("spec.md", "acceptance.py"):
+        baseline = repo / "baseline.json"
+        data = json.loads(baseline.read_text())
+        data[path.stem + "_blob"] = _git("rev-parse", f":features/sample/{filename}")
+        baseline.write_text(json.dumps(data))
+    _git("add", ".")
+    _git("-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "-qm", "change")
+    _git("config", "seshat.base", "refs/heads/main")
+    (row,) = flow.task_view()["discovery"]
+    if filename == "result.md":
+        assert row["status"] == "ready"
+    else:
+        assert row["status"] == "invalid" and filename in row["reason"]
+        assert not flow.next_actions()["actions"]
+
+
+@pytest.mark.parametrize("remote", ["team", "team/fork"])
+def test_discovery_ignores_epic_result_and_uses_other_remotes(repo, monkeypatch, remote):
+    _git("config", "seshat.base", "refs/heads/main")
+    _git("switch", "-qc", "draft")
+    (repo / "result.md").write_text("Not on the base")
+    _git("add", ".")
+    _git("-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "-qm", "draft")
+    _git("remote", "add", remote, "offline")
+    _git("update-ref", f"refs/remotes/{remote}/topic/epic/sample", "HEAD")
+    assert flow.next_actions()["actions"][0]["action"] == "start"
+    _git("update-ref", f"refs/remotes/{remote}/epic/sample", "HEAD")
+    monkeypatch.chdir(repo)
+    assert flow.next_actions("sample")["actions"] == [
+        {"feature": "sample", "branch": "epic/sample", "action": "check_existing"}
+    ]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires byte filenames")
+def test_unrelated_path_bytes_do_not_hide_a_start(repo):
+    (repo / os.fsdecode(b"extra-\xff")).touch()
+    _git("add", ".")
+    _git("-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "-qm", "extra")
+    _git("config", "seshat.base", "refs/heads/main")
+    assert flow.task_view()["discovery"] == [{"name": "sample", "status": "ready"}]
+    assert flow.next_actions()["actions"] == [
+        {"feature": "sample", "branch": "epic/sample", "action": "start"}
+    ]

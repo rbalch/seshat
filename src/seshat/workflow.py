@@ -176,11 +176,11 @@ def _awaiting_review(feature):
         return False
 
 
-def _dashboard(features, name):
+def _dashboard(features, name, include_closed):
     selected = (
         [_feature(features, name)]
         if name is not None
-        else [features[k] for k in sorted(features) if not features[k]["closed"]]
+        else [features[k] for k in sorted(features) if include_closed or not features[k]["closed"]]
     )
     rows = []
     for feature in selected:
@@ -306,7 +306,7 @@ def _feature_command(features, args):
 def execute(features: dict, args: Namespace) -> dict:
     """Validate the command before changing any records."""
     if args.group == "tasks":
-        return _dashboard(features, args.feature)
+        return _dashboard(features, args.feature, getattr(args, "include_closed", False))
     if args.group == "feature":
         return _feature_command(features, args)
     if args.action == "create":

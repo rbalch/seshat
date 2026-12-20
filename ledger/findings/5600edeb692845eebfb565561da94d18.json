@@ -1,0 +1,10 @@
+{
+  "feature": "feature-discovery",
+  "kind": "checkable",
+  "source": "features/feature-discovery/spec.md",
+  "rule": "report-missing-base",
+  "occurrence": "closed-feature-error",
+  "evidence": "A closed feature error hid the missing base ref in a named next request.",
+  "correction": "Keep the base error when filtering out closed work.",
+  "id": "5600edeb692845eebfb565561da94d18"
+}

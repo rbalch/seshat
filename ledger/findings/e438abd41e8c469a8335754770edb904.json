@@ -1,0 +1,10 @@
+{
+  "feature": "feature-discovery",
+  "kind": "checkable",
+  "source": "features/feature-discovery/spec.md",
+  "rule": "inspect-existing-epics",
+  "occurrence": "remote-with-slash",
+  "evidence": "A fetched epic on a remote named team/fork led to a second start suggestion.",
+  "correction": "Check epic refs under configured remote names that contain slashes.",
+  "id": "e438abd41e8c469a8335754770edb904"
+}
