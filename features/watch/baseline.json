@@ -1,0 +1,22 @@
+{
+  "revision": "296e533001cdf095f9692712921be7deaf319c91",
+  "dirty": true,
+  "spec_blob": "32f761ba43a5cc4ed12596e8d95115ada9fb3676",
+  "acceptance_blob": "6b94466a8bad4d2f414239560c070d7e1acfeb74",
+  "scenarios": {
+    "test_another_branch_cannot_replace_results": "failed",
+    "test_broken_run_replaces_success": "failed",
+    "test_broken_store_is_not_empty": "failed",
+    "test_developer_decisions": "failed",
+    "test_dirty_run_and_report": "failed",
+    "test_filter_and_recent_history": "failed",
+    "test_idle_clone_is_read_only": "failed",
+    "test_last_comparison_is_not_a_live_run": "failed",
+    "test_live_refresh_and_clear_filter": "failed",
+    "test_pr_attention_ends_on_follow_up": "failed",
+    "test_progress_from_another_worktree": "failed",
+    "test_review_history_survives_restart": "failed",
+    "test_snapshot_tracks_tasks_and_blockers": "failed",
+    "test_updates_follow_ownership": "failed"
+  }
+}
