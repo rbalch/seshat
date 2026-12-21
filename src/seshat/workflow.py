@@ -18,6 +18,7 @@ FINAL = {"done", "canceled"}
 ALLOWED = {
     "claim": {"ready"},
     "submit": {"building"},
+    "update": {"building"},
     "reject": {"in_review"},
     "approve": {"in_review"},
     "integrate": {"approved"},
@@ -83,7 +84,7 @@ def _validate_graph(tasks):
         raise ValueError("Dependency cycle: " + " -> ".join(exc.args[1])) from exc
 
 
-def _stage(tasks, task):
+def stage(tasks, task):
     if task["stage"] in WAITING:
         return "ready" if all(tasks[dep]["stage"] == "done" for dep in task["depends_on"]) else "blocked"
     return task["stage"]
@@ -151,8 +152,8 @@ def _view(feature, task):
     return dict(
         task,
         feature=feature["name"],
-        stage=_stage(tasks, task),
-        dependency_stages={key: _stage(tasks, tasks[key]) for key in task["depends_on"]},
+        stage=stage(tasks, task),
+        dependency_stages={key: stage(tasks, tasks[key]) for key in task["depends_on"]},
     )
 
 
@@ -176,7 +177,7 @@ def _awaiting_review(feature):
         return False
 
 
-def _dashboard(features, name, include_closed):
+def dashboard(features, name, include_closed):
     selected = (
         [_feature(features, name)]
         if name is not None
@@ -211,12 +212,16 @@ def _edit_dependencies(tasks, task, args):
 
 def _transition(feature, task, args):
     action = args.action
-    current = _stage(feature["tasks"], task)
+    current = stage(feature["tasks"], task)
     if current not in ALLOWED[action]:
         raise ValueError(f"Cannot {action} task {args.id} while {current}")
     match action:
         case "claim":
             task.update(owner=_text(args.owner, "owner"), stage="building")
+        case "update":
+            if task["owner"] != args.owner:
+                raise ValueError("Only the current owner can update a task")
+            _text(args.message, "message")
         case "submit":
             task["stage"] = "in_review"
         case "approve" | "reject":
@@ -287,6 +292,16 @@ def _feature_command(features, args):
 
     if feature["closed"]:
         raise ValueError(f"Feature {args.name} is closed")
+    if args.action == "decision":
+        _text(args.id, "decision ID")
+        if not args.resolve:
+            _text(args.request, "request")
+            if args.answer is not None:
+                raise ValueError("Use --answer only with --resolve")
+        elif args.answer is not None:
+            _text(args.answer, "answer")
+        verb = "Resolved" if args.resolve else "Requested"
+        return {"message": f"{verb} a decision for {args.name}"}
     tasks = feature["tasks"].values()
     if any(task["stage"] not in FINAL for task in tasks):
         raise ValueError(f"Feature {args.name} has unfinished tasks")
@@ -306,7 +321,7 @@ def _feature_command(features, args):
 def execute(features: dict, args: Namespace) -> dict:
     """Validate the command before changing any records."""
     if args.group == "tasks":
-        return _dashboard(features, args.feature, getattr(args, "include_closed", False))
+        return dashboard(features, args.feature, getattr(args, "include_closed", False))
     if args.group == "feature":
         return _feature_command(features, args)
     if args.action == "create":
@@ -335,5 +350,5 @@ def execute(features: dict, args: Namespace) -> dict:
         task = tasks[args.id]
         _transition(feature, task, args)
     for item in tasks.values():
-        item["stage"] = _stage(tasks, item)
+        item["stage"] = stage(tasks, item)
     return {"message": f"{task['id']} {task['stage'].replace('_', ' ')}"}

@@ -15,7 +15,7 @@ LEDGER = {"finding", "findings", "control"}
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
-        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next"}:
+        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next", "progress"}:
             print(json.dumps({"error": message}))
             self.exit(2)
         super().error(message)
@@ -45,6 +45,9 @@ def parser() -> argparse.ArgumentParser:
     proof.add_argument("rule")
     for command in (findings, record, dismiss, proof):
         command.add_argument("--json", action="store_true")
+    progress = groups.add_parser("progress", help="Show local updates, decisions and the last checks")
+    progress.add_argument("--feature")
+    progress.add_argument("--json", action="store_true")
     tasks = groups.add_parser("tasks", help="Show open tasks and approved specs")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--all", action="store_true", help="Include completed and closed features")
@@ -71,7 +74,13 @@ def parser() -> argparse.ArgumentParser:
     close = features.add_parser("close", help="Hide a finished feature")
     close.add_argument("--merged-pr", metavar="URL", help="Confirm the linked PR merged at its reviewed head")
     reopen = features.add_parser("reopen", help="Restore a feature closed before PR tracking")
-    for command in (review, close, reopen):
+    decision = features.add_parser("decision", help="Request or resolve a decision")
+    decision.add_argument("--id", required=True)
+    mode = decision.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--request", metavar="TEXT")
+    mode.add_argument("--resolve", action="store_true")
+    decision.add_argument("--answer", metavar="TEXT")
+    for command in (review, close, reopen, decision):
         command.add_argument("name")
         command.add_argument("--json", action="store_true")
 
@@ -91,6 +100,7 @@ def parser() -> argparse.ArgumentParser:
     for action, options in {
         "show": (),
         "claim": ("owner",),
+        "update": ("owner", "message"),
         "submit": (),
         "reject": ("reviewer", "reason"),
         "approve": ("reviewer",),
@@ -192,7 +202,11 @@ def main() -> int:
     try:
         if args.group == "task" and args.action == "create":
             args.brief = json.load(sys.stdin)
-        if args.group == "tasks":
+        if args.group == "progress":
+            from .orchestration import progress_view
+
+            result = progress_view(args.feature)
+        elif args.group == "tasks":
             from .orchestration import task_view
 
             result = task_view(args.feature, history=args.all or args.feature is not None)
@@ -203,7 +217,7 @@ def main() -> int:
         else:
             result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
-        if args.group in {"feature", "tasks"} and getattr(args, "json", False):
+        if args.group in {"feature", "tasks", "progress"} and getattr(args, "json", False):
             print(json.dumps({"error": str(exc)}))
         else:
             print(f"seshat: {exc}", file=sys.stderr)
@@ -215,8 +229,8 @@ def main() -> int:
     else:
         from rich.console import Console
 
-        from .display import dashboard, detail
+        from .display import dashboard, detail, progress
 
-        render = dashboard if args.group == "tasks" else detail
+        render = {"tasks": dashboard, "task": detail, "progress": progress}[args.group]
         render(result, Console(highlight=False))
     return 1 if "error" in result else 0
