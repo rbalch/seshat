@@ -15,7 +15,7 @@ LEDGER = {"finding", "findings", "control"}
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
-        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next", "progress"}:
+        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next", "progress", "watch"}:
             print(json.dumps({"error": message}))
             self.exit(2)
         super().error(message)
@@ -45,9 +45,13 @@ def parser() -> argparse.ArgumentParser:
     proof.add_argument("rule")
     for command in (findings, record, dismiss, proof):
         command.add_argument("--json", action="store_true")
-    progress = groups.add_parser("progress", help="Show local updates, decisions and the last checks")
-    progress.add_argument("--feature")
-    progress.add_argument("--json", action="store_true")
+    for name, description in (
+        ("progress", "Show local updates, decisions and the last checks"),
+        ("watch", "Follow local progress in a live dashboard"),
+    ):
+        view = groups.add_parser(name, help=description)
+        view.add_argument("--feature")
+        view.add_argument("--json", action="store_true", help="Print one progress snapshot and exit")
     tasks = groups.add_parser("tasks", help="Show open tasks and approved specs")
     tasks.add_argument("--feature", help="Select one feature, including a closed one")
     tasks.add_argument("--all", action="store_true", help="Include completed and closed features")
@@ -202,7 +206,7 @@ def main() -> int:
     try:
         if args.group == "task" and args.action == "create":
             args.brief = json.load(sys.stdin)
-        if args.group == "progress":
+        if args.group in {"progress", "watch"}:
             from .orchestration import progress_view
 
             result = progress_view(args.feature)
@@ -217,7 +221,7 @@ def main() -> int:
         else:
             result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
-        if args.group in {"feature", "tasks", "progress"} and getattr(args, "json", False):
+        if args.group in {"feature", "tasks", "progress", "watch"} and getattr(args, "json", False):
             print(json.dumps({"error": str(exc)}))
         else:
             print(f"seshat: {exc}", file=sys.stderr)
@@ -231,6 +235,6 @@ def main() -> int:
 
         from .display import dashboard, detail, progress
 
-        render = {"tasks": dashboard, "task": detail, "progress": progress}[args.group]
+        render = {"tasks": dashboard, "task": detail, "progress": progress, "watch": progress}[args.group]
         render(result, Console(highlight=False))
     return 1 if "error" in result else 0
