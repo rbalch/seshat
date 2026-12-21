@@ -5,7 +5,7 @@ description: Start a Seshat feature, resume an approved spec, address PR feedbac
 
 # Seshat
 
-Use this repository's instructions and base branch. Use `seshat` on PATH or this checkout's `.venv/bin/seshat`. Run commands from the project root. Keep the user's changes intact. For status, read `seshat tasks --json` and the relevant task details. Verification, comparisons, reports and control proofs run project code. Use them only in trusted checkouts.
+Use this repository's instructions and base branch. Use `seshat` on PATH or this checkout's `.venv/bin/seshat`. Run commands from the project root. Keep the user's changes intact. For status, read `seshat progress --json` and the relevant task details. Verification, comparisons, reports and control proofs run project code. Use them only in trusted checkouts.
 
 ## Keep the main checkout on its current branch
 
@@ -22,6 +22,14 @@ Both views read local records and the last fetched base. Check `git config --get
 - For `start`, confirm the base revision and the project's approval rule. Check local tasks, worktrees, local and fetched branches, and open PRs before starting at that revision.
 - For `check_existing`, inspect the epic's commits and PR before deciding how to resume. Never start a second epic.
 - A base result with unfinished tasks signals a conflict. Check what landed and preserve those tasks. Follow the usual PR checks for linked work.
+
+## Resume work and share progress
+
+On resume, run `seshat progress --json` for open work, decisions, checks and recent changes. Use `--feature NAME` to focus on one feature. Read the latest update and review notes before acting. A stale run included local edits or refers to an older revision. Unknown times and a lack of updates tell you nothing about whether a builder stopped.
+
+- While building, send a short milestone with `seshat task update ID --owner BUILDER --message "Testing discounts"`. Say what changed and what comes next. Update before a long check and when the approach changes. Skip timed messages, logs and transcripts.
+- When a choice needs the developer, record it with `seshat feature decision NAME --id KEY --request "Choose a rounding rule"`. Ask the developer through the usual interactive tool. A local record sends no message. Pause only the affected work and continue independent tasks.
+- After the developer answers, run `seshat feature decision NAME --id KEY --resolve --answer "Round each line"`. Omit the answer if the choice no longer applies. Keep private details out of updates and decisions. Include lasting decisions in the feature summary and PR.
 
 ## Resume PR review
 

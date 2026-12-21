@@ -227,7 +227,10 @@ def progress(data: dict, console: Console) -> None:
                 for blocker in waiting.split():
                     console.print(" ", blocker)
             if update := task["update"]:
-                console.print(_text(f"  {update['message']}  Updated {_age(update['at'], now)} ago.", MUTED))
+                label = "Last update" if task["stage"] in {"done", "canceled"} else "Updated"
+                note = f"{label} {_age(update['at'], now)} ago. {update['message']}"
+                for line in _text(note, MUTED).wrap(console, max(1, console.width - 2)):
+                    console.print(" ", line)
         console.print()
         _checks(feature["verification"], now, console)
     _discovery(data, console)

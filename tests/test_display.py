@@ -15,6 +15,7 @@ def render(view, data, width=80, terminal=False, no_color=False):
         Console(
             file=stream,
             width=width,
+            height=25,  # Rich falls back to 80 columns under TERM=dumb unless both dimensions are set.
             force_terminal=terminal,
             color_system="truecolor" if terminal else None,
             no_color=no_color,
@@ -112,6 +113,12 @@ def test_progress_without_color_at_sixty_columns():
     data = board(
         task(id="S-02", stage="building", stage_since=at, update={"at": at, "message": message}),
         task(owner=None, stage_since=None, update=None),
+        task(
+            id="S-06",
+            stage="done",
+            stage_since=at,
+            update={"at": at, "message": "Checking a long list of examples in another worktree."},
+        ),
     )
     data["features"][0]["verification"] = {
         "at": at,
@@ -143,6 +150,7 @@ def test_progress_without_color_at_sixty_columns():
         "Building for 2 min",
         "[red]tax[/red]",
         "Updated 2 min ago",
+        "Last update 2 min ago",
         "Blocked (start unknown)",
         "needs S-03",
         "12345678",
@@ -152,6 +160,7 @@ def test_progress_without_color_at_sixty_columns():
         "Blocked  test_export",
     ):
         assert token in out
+    assert any(line.startswith("  ") and "worktree." in line for line in out.splitlines())
     assert out.index("Recent activity") < out.index("updated S-02") < out.index("Sam requested changes")
 
 
