@@ -1,0 +1,10 @@
+{
+  "feature": "watch",
+  "rule": "readable-watch-counts",
+  "occurrence": "wrapped-failure-count",
+  "kind": "checkable",
+  "source": "features/watch/interface.md",
+  "evidence": "At 60 columns the number of failed checks wrapped away from its label.",
+  "correction": "Wrap counts as units and check the narrow screen with failures and blocked checks.",
+  "id": "4f110dbf976d4bbbb678ada8ad124b0b"
+}

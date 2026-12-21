@@ -1,0 +1,10 @@
+{
+  "feature": "watch",
+  "rule": "read-only-watch",
+  "occurrence": "git-signature-verifier",
+  "kind": "checkable",
+  "source": "features/watch/spec.md",
+  "evidence": "Git tried to run a signature verifier while reading completion order with log.showSignature enabled.",
+  "correction": "Disable signature checks on the history query.",
+  "id": "d5064bfd46e74c14b4e720e28d4b6345"
+}

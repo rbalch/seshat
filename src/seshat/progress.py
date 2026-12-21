@@ -178,31 +178,7 @@ def snapshot(db, data, name):
     attention = []
     events = []
     data.update(filter={"feature": name, "hidden": hidden}, attention=attention, events=events)
-    installed = _installed(db)
-    for feature in data["features"]:
-        key = feature["name"]
-        if feature["awaiting_review"]:
-            attention.append({"feature": key, "kind": "pr", "pr": feature["pr"]})
-        feature["verification"] = _verification(db, feature) if installed else None
-        tasks = {task["id"]: task for task in feature["tasks"]}
-        for task in tasks.values():
-            task.update(stage_since=None, update=None)
-        if not installed:
-            continue
-        for decision_id, request in db.execute(
-            "SELECT id, request FROM decisions WHERE feature=? ORDER BY id", (key,)
-        ):
-            _text(decision_id, "decision ID")
-            _text(request, "request")
-            attention.append({"feature": key, "kind": "decision", "id": decision_id, "request": request})
-        for task_id, since, message, updated in db.execute(
-            """SELECT id, stage_since, message, updated FROM task_progress
-            JOIN tasks USING(id) WHERE feature=?""",
-            (key,),
-        ):
-            tasks[task_id]["stage_since"] = _timestamp(since) if since is not None else None
-            if message is not None:
-                tasks[task_id]["update"] = {"message": _text(message, "message"), "at": _timestamp(updated)}
+    installed = enrich(db, data["features"], attention)
     names = [f["name"] for f in data["features"]]
     if installed and names:
         marks = ",".join("?" for _ in names)
@@ -212,3 +188,33 @@ def snapshot(db, data, name):
         ):
             events.append(dict(_details(action, details), feature=key, action=action, at=_timestamp(at)))
     return data
+
+
+def enrich(db, features, attention=None):
+    installed = _installed(db)
+    for feature in features:
+        key = feature["name"]
+        if attention is not None and feature["awaiting_review"]:
+            attention.append({"feature": key, "kind": "pr", "pr": feature["pr"]})
+        feature["verification"] = _verification(db, feature) if installed else None
+        tasks = {task["id"]: task for task in feature["tasks"]}
+        for task in tasks.values():
+            task.update(stage_since=None, update=None)
+        if not installed:
+            continue
+        if attention is not None:
+            for decision_id, request in db.execute(
+                "SELECT id, request FROM decisions WHERE feature=? ORDER BY id", (key,)
+            ):
+                _text(decision_id, "decision ID")
+                _text(request, "request")
+                attention.append({"feature": key, "kind": "decision", "id": decision_id, "request": request})
+        for task_id, since, message, updated in db.execute(
+            """SELECT id, stage_since, message, updated FROM task_progress
+            JOIN tasks USING(id) WHERE feature=?""",
+            (key,),
+        ):
+            tasks[task_id]["stage_since"] = _timestamp(since) if since is not None else None
+            if message is not None:
+                tasks[task_id]["update"] = {"message": _text(message, "message"), "at": _timestamp(updated)}
+    return installed

@@ -2,13 +2,14 @@
 
 import json
 import subprocess
+from functools import lru_cache
 
 from .repository import _git
 from .verification import validate_baseline
 from .workflow import FINAL, _identifier
 
 
-def _base():
+def base_revision():
     config = subprocess.run(
         ["git", "config", "--get", "seshat.base"], check=False, capture_output=True, text=True, timeout=15
     )
@@ -72,8 +73,7 @@ def _validate(name, files):
     validate_baseline(saved, {"spec_blob": files["spec.md"], "acceptance_blob": files["acceptance.py"]})
 
 
-def discover(local, name=None):
-    revision = _base()
+def discover(revision, local, name=None):
     if not revision:
         return {}
     epics = _epics()
@@ -96,3 +96,43 @@ def discover(local, name=None):
             if not feature:
                 rows[key] = {"name": key, "status": "check_existing" if key in epics else "ready"}
     return rows
+
+
+@lru_cache(maxsize=1)
+def completion_order(revision):
+    """Rank first appearances on the base, newest first. Equal ranks share a commit."""
+    if not revision:
+        return {}
+    try:
+        if _git("rev-parse", "--is-shallow-repository") == "true":
+            return {}
+        log = _git(
+            "log",
+            "--first-parent",
+            "--no-show-signature",
+            "--no-notes",
+            "--no-color",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--diff-filter=A",
+            "--format=%H",
+            "--name-only",
+            "-z",
+            revision,
+            "--",
+            "features/*/result.md",
+            errors="replace",
+        )
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return {}
+    ranks = {}
+    rank = 0
+    for entry in log.split("\0"):
+        parts = entry.lstrip("\n").split("/")
+        if len(parts) == 1:
+            rank += 1
+        elif len(parts) == 3:
+            # The oldest addition wins if the result disappeared and came back.
+            ranks[parts[1]] = rank
+    return ranks

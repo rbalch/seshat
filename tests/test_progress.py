@@ -160,3 +160,58 @@ def test_broken_run_that_switches_branch_cannot_replace_results(repo, monkeypatc
     with pytest.raises(ValueError, match="broken"):
         verification.measure("verify", "cart", tmp_path)
     assert progress_view() == before
+
+
+@pytest.mark.parametrize("args", [[], ["--feature", "cart"], ["--feature", "absent"]])
+def test_watch_json_matches_progress(repo, monkeypatch, capsys, args):
+    def output(command):
+        monkeypatch.setattr("sys.argv", ["seshat", command, "--json", *args])
+        return main(), capsys.readouterr()
+
+    assert output("watch") == output("progress")
+    repo.write_bytes(b"broken")
+    assert output("watch") == output("progress")
+
+
+def test_watch_keeps_closed_work_without_attention(repo):
+    task("claim", id="A", owner="alex")
+    task("submit", id="A")
+    task("approve", id="A", reviewer="sam")
+    head = _git("rev-parse", "HEAD")
+    task("integrate", id="A", commit=head)
+    task("cancel", id="B", reason="deferred")
+    pr = "https://github.com/example/cart/pull/15"
+    run(Namespace(group="feature", action="review", name="cart", pr=pr, commit=head))
+    assert progress_view(with_history=True)["attention"][0]["kind"] == "pr"
+    run(Namespace(group="feature", action="close", name="cart", merged_pr=pr))
+    data = progress_view("cart", with_history=True)
+    assert not data["features"] and not data["attention"] and not data["events"]
+    assert data["history"][0]["tasks"][0]["stage_since"]
+    assert not progress_view("other", with_history=True)["history"]
+
+
+def test_completion_order_follows_first_addition_and_caches_until_base_moves(repo, tmp_path):
+    from seshat.discovery import completion_order
+
+    _git("config", "seshat.base", "refs/heads/main")
+
+    def add(*names):
+        for name in names:
+            path = tmp_path / "features" / name / "result.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("done")
+        _git("add", ".")
+        _git("-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "-qm", "results")
+        return progress_view(with_history=True)["base"]
+
+    _git("config", "log.showSignature", "true")
+    first = add("a")
+    assert completion_order(first) == {"a": 1}
+    assert completion_order(first) is completion_order(first)
+    add("b", "c")
+    (tmp_path / "features/a/result.md").unlink()
+    add("d")
+    order = completion_order(add("a"))
+    assert order["d"] < order["b"] == order["c"] < order["a"]
+    assert progress_view("a", with_history=True)["completed"] == ["a"]
+    assert completion_order(None) == {}

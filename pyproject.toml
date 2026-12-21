@@ -4,7 +4,7 @@ version = "0.1.0.dev0"
 description = "Local task tracking for people and coding agents"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["rich>=14,<16"]
+dependencies = ["rich>=14,<16", "textual>=8.2,<9"]
 
 [project.scripts]
 seshat = "seshat.cli:main"

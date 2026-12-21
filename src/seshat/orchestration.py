@@ -5,7 +5,7 @@ import subprocess
 from argparse import Namespace
 
 from .controls import review_rules, rule_actions
-from .discovery import discover
+from .discovery import base_revision, discover
 from .repository import _git, require_branch
 from .store import run
 from .verification import feature_path, validate_baseline
@@ -21,33 +21,52 @@ def task_view(name=None, *, history=False):
     return _task_view(_features(), name, history)
 
 
-def progress_view(name=None):
+def progress_view(name=None, *, with_history=False):
     from .progress import snapshot
     from .store import transaction
     from .workflow import dashboard
 
     with transaction(reading=True) as (db, features):
         rows = dashboard(features, None, True)["features"]
-        return snapshot(db, _task_view(rows, None, False), name)
+        archive = {} if with_history else None
+        data = snapshot(db, _task_view(rows, None, False, archive), name)
+        if archive is not None:
+            # Never mix closed requests or past events into open work.
+            from .progress import enrich
+
+            past = [row for row in archive["features"] if name is None or row["name"] == name]
+            enrich(db, past)
+            data.update(
+                history=past,
+                base=archive["base"],
+                completed=[key for key in archive["completed"] if name is None or key == name],
+            )
+        return data
 
 
-def _task_view(features, name, history):
+def _task_view(features, name, history, archive=None):
     local = {row["name"]: row for row in features if name is None or row["name"] == name}
     result = {"features": []}
+    revision = None
     try:
-        rows = discover(local, name)
+        revision = base_revision()
+        rows = discover(revision, local, name)
     except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
         result["error"] = str(exc)
         rows = {}
     if name is not None and not local and not rows and "error" not in result:
         raise UnknownFeature(f"Unknown feature {name}")
 
-    for key, feature in local.items():
-        complete = rows.get(key, {}).get("status") == "complete"
+    completed = {key for key, row in rows.items() if row["status"] == "complete"}
+    if archive is not None:
+        archive.update(base=revision, features=[], completed=sorted(completed))
+    for feature in local.values():
         if name is not None and feature["closed"] and not history and "error" not in result:
             raise ValueError(f"Feature {name} is closed")
-        if history or (not feature["closed"] and (not complete or feature["pr"])):
+        if history or (not feature["closed"] and (feature["name"] not in completed or feature["pr"])):
             result["features"].append(feature)
+        elif archive is not None:
+            archive["features"].append(feature)
     visible = [row for row in rows.values() if history or row["status"] != "complete"]
     if visible:
         result["discovery"] = visible
