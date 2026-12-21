@@ -25,6 +25,8 @@ Both views read local records and the last fetched base. Check `git config --get
 
 ## Resume work and share progress
 
+Developers can follow work in a second terminal with `seshat watch` or `seshat watch --feature NAME`. Use `seshat progress --json` for a single snapshot.
+
 On resume, run `seshat progress --json` for open work, decisions, checks and recent changes. Use `--feature NAME` to focus on one feature. Read the latest update and review notes before acting. A stale run included local edits or refers to an older revision. Unknown times and a lack of updates tell you nothing about whether a builder stopped.
 
 - While building, send a short milestone with `seshat task update ID --owner BUILDER --message "Testing discounts"`. Say what changed and what comes next. Update before a long check and when the approach changes. Skip timed messages, logs and transcripts.

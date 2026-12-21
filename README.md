@@ -9,7 +9,7 @@ As the work progresses, you can see who owns each task, what’s waiting on revi
 **How it works**
 
 1. **Agree on the outcome.** Review a short spec, runnable examples, and the first set of results together in one PR.
-2. **Follow the work.** Your agent plans and builds the feature. Run `seshat progress` to see the latest updates, decisions and checks.
+2. **Follow the work.** Your agent plans and builds the feature. Run `seshat watch` in a second terminal to follow updates, decisions and checks.
 3. **Review the result.** One implementation PR explains the decisions, shows the before-and-after results, and flags anything that still needs your judgment.
 
 <br clear="right">
@@ -33,6 +33,14 @@ $seshat Let me export the filtered orders as CSV. Keep the current sort order.
 ```
 
 The agent drafts examples, runs them against the starting code, and prepares a spec for review. After approval, ask it to resume the feature by name. The agent handles planning and review. The CLI tracks tasks and measures results. The CLI does not start agents on its own.
+
+## Watch work live
+
+Run `seshat watch` for the whole project or `seshat watch --feature orders` for one feature. The dashboard reads local changes every second. It never fetches, runs checks or claims tasks. For a single snapshot, `seshat watch --json` returns the same data as `seshat progress --json`.
+
+**Last** shows the latest feature result on the fetched base. With a filter it shows the last task that landed on that feature’s branch. **Now** and **Ready to start** stay visible while you browse. All times use UTC. The dot marks the latest task activity. The arrow marks your selection.
+
+Use **↑** and **↓** to select work. Press **Enter** for notes, checks and recent activity, then **Enter** again to return. Use **Page Up** and **Page Down** to scroll. Press **h** for history, **a** to clear the filter and **q** to quit.
 
 ## Resume in a fresh session
 
@@ -67,7 +75,7 @@ On resume, the agent checks GitHub for a merge at the recorded PR head, includin
 
 ## See a real comparison
 
-From this checkout, try the suites for the seven implemented features.
+From this checkout, try the suites for the eight implemented features.
 
 ```sh
 uv run seshat feature diff tasks
@@ -77,10 +85,11 @@ uv run seshat feature diff ledger
 uv run seshat feature diff review-feedback
 uv run seshat feature diff feature-discovery
 uv run seshat feature diff progress
+uv run seshat feature diff watch
 uv run seshat progress
 ```
 
-The first seven commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
+The first eight commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
 
 ## Turn review findings into checks
 

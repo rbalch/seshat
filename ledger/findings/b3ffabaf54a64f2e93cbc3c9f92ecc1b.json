@@ -1,0 +1,10 @@
+{
+  "feature": "watch",
+  "rule": "watch-activity-marker",
+  "occurrence": "reassignment-time",
+  "kind": "checkable",
+  "source": "features/watch/interface.md",
+  "evidence": "After reassignment the timeline marked a different task because the stage start did not change.",
+  "correction": "Include task events when locating the latest activity and preserve the original stage time.",
+  "id": "b3ffabaf54a64f2e93cbc3c9f92ecc1b"
+}

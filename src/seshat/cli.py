@@ -163,6 +163,11 @@ def ledger_command(args: argparse.Namespace) -> tuple[dict, int]:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.group == "watch" and not args.json:
+        from .watch import Watch
+
+        Watch(args.feature).run()
+        return 0
     if args.group in LEDGER | {"next"} or (args.group == "feature" and args.action in {"start", "report"}):
         from .orchestration import markdown, next_actions, report, start
 
@@ -235,6 +240,6 @@ def main() -> int:
 
         from .display import dashboard, detail, progress
 
-        render = {"tasks": dashboard, "task": detail, "progress": progress, "watch": progress}[args.group]
+        render = {"tasks": dashboard, "task": detail, "progress": progress}[args.group]
         render(result, Console(highlight=False))
     return 1 if "error" in result else 0
