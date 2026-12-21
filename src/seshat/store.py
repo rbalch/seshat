@@ -3,25 +3,23 @@
 import json
 import sqlite3
 from argparse import Namespace
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import progress
 from .repository import common_dir
-from .workflow import BRIEF_FIELDS, STATE_FIELDS, execute, validate_store
+from .workflow import BRIEF_FIELDS, STATE_FIELDS, execute, stage, validate_store
 
 DB = "tasks.sqlite3"
 
 
-def _load(db: sqlite3.Connection, *, reading: bool) -> dict:
+def _load(db: sqlite3.Connection) -> dict:
     # Keep views read-only. Upgrade the original schema inside the first write transaction.
     columns = [row[1] for row in db.execute("PRAGMA table_info(features)")]
     legacy = columns == ["name", "branch", "closed"]
-    if legacy and not reading:
-        db.execute("ALTER TABLE features ADD COLUMN pr TEXT")
-        db.execute("ALTER TABLE features ADD COLUMN review_commit TEXT")
     features = {}
-    review = "NULL, NULL" if legacy and reading else "pr, review_commit"
+    review = "NULL, NULL" if legacy else "pr, review_commit"
     for name, branch, closed, pr, commit in db.execute(
         f"SELECT name, branch, closed, {review} FROM features"
     ):
@@ -48,6 +46,9 @@ def _load(db: sqlite3.Connection, *, reading: bool) -> dict:
 
 def _save(db: sqlite3.Connection, features: dict) -> None:
     validate_store(features)
+    if "pr" not in {row[1] for row in db.execute("PRAGMA table_info(features)")}:
+        db.execute("ALTER TABLE features ADD COLUMN pr TEXT")
+        db.execute("ALTER TABLE features ADD COLUMN review_commit TEXT")
     for name, feature in features.items():
         db.execute(
             """INSERT INTO features (name, branch, closed, pr, review_commit)
@@ -88,25 +89,49 @@ def _initialize(folder: Path) -> None:
                 raise
 
 
-def run(args: Namespace) -> dict:
+@contextmanager
+def transaction(*, reading: bool, create: bool = False):
     folder = common_dir() / "seshat"
     if not folder.exists():
-        if args.group != "feature" or args.action != "create":
-            return execute({}, args)
+        if not create:
+            yield None, {}
+            return
         _initialize(folder)
     path = folder / DB
     if not path.is_file():
         raise ValueError(f"Missing task database at {path}")
-    reading = args.group == "tasks" or args.action == "show"
-    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)) as db, db:
+    mode = "ro" if reading else "rw"
+    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         # Reserve the writer slot before reading state or checking a claim.
         db.execute("BEGIN" if reading else "BEGIN IMMEDIATE")
         try:
-            features = _load(db, reading=reading)
+            features = _load(db)
         except (ValueError, TypeError, sqlite3.Error, RecursionError) as exc:
             raise ValueError(f"Invalid task database at {path}: {exc}") from exc
+        yield db, features
+
+
+def run(args: Namespace) -> dict:
+    reading = args.group == "tasks" or args.action == "show"
+    create = args.group == "feature" and args.action == "create"
+    with transaction(reading=reading, create=create) as (db, features):
+        if reading or db is None:
+            return execute(features, args)
+        before = {
+            key: stage(feature["tasks"], task)
+            for feature in features.values()
+            for key, task in feature["tasks"].items()
+        }
         result = execute(features, args)
-        if not reading:
-            _save(db, features)
+        _save(db, features)
+        if args.group == "task":
+            key = args.brief["id"] if args.action == "create" else args.id
+            feature = next(f for f in features.values() if key in f["tasks"])
+            progress.record_task(db, feature, key, before, args)
+        elif args.action == "decision":
+            progress.decision(db, args)
+        elif args.action == "review":
+            feature = features[args.name]
+            progress.event(db, args.name, "review", pr=feature["pr"], commit=feature["review_commit"])
         return result

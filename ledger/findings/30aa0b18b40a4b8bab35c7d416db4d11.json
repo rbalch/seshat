@@ -1,0 +1,10 @@
+{
+  "feature": "progress",
+  "rule": "invalid-store",
+  "occurrence": "incomplete-progress-event",
+  "kind": "checkable",
+  "source": "features/progress/spec.md#read-one-snapshot",
+  "evidence": "A saved update with empty details passed the JSON read and stopped the text view midway.",
+  "correction": "Check the event fields and times before printing either view. Test damaged records in both modes.",
+  "id": "30aa0b18b40a4b8bab35c7d416db4d11"
+}

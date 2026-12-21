@@ -18,7 +18,21 @@ def _features(name=None):
 
 def task_view(name=None, *, history=False):
     """Combine local history and base evidence without registering discoveries."""
-    local = {row["name"]: row for row in _features() if name is None or row["name"] == name}
+    return _task_view(_features(), name, history)
+
+
+def progress_view(name=None):
+    from .progress import snapshot
+    from .store import transaction
+    from .workflow import dashboard
+
+    with transaction(reading=True) as (db, features):
+        rows = dashboard(features, None, True)["features"]
+        return snapshot(db, _task_view(rows, None, False), name)
+
+
+def _task_view(features, name, history):
+    local = {row["name"]: row for row in features if name is None or row["name"] == name}
     result = {"features": []}
     try:
         rows = discover(local, name)
@@ -160,7 +174,7 @@ def report(name, cli):
         raise ValueError(f"Run this report on the registered branch {branch}.")
     _contract(name, "HEAD")
     revision = _git("rev-parse", "HEAD")
-    verification, code = measure("diff", name, cli)
+    verification, code = measure("report", name, cli)
     reasons = []
     rules, proof_code = review_rules(name, revision, reasons)
     if (

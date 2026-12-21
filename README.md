@@ -9,7 +9,7 @@ As the work progresses, you can see who owns each task, what’s waiting on revi
 **How it works**
 
 1. **Agree on the outcome.** Review a short spec, runnable examples, and the first set of results together in one PR.
-2. **Follow the work.** Your agent plans and builds the feature. Run `seshat tasks` whenever you want to see what’s happening.
+2. **Follow the work.** Your agent plans and builds the feature. Run `seshat progress` to see the latest updates, decisions and checks.
 3. **Review the result.** One implementation PR explains the decisions, shows the before-and-after results, and flags anything that still needs your judgment.
 
 <br clear="right">
@@ -36,7 +36,11 @@ The agent drafts examples, runs them against the starting code, and prepares a s
 
 ## Resume in a fresh session
 
-Run `seshat tasks` to see local work and specs ready to implement. Run `seshat next` or ask your agent what comes next. Even a fresh clone can show work after a spec merges. The views never fetch, run checks or claim tasks.
+Run `seshat progress` to see open work and specs ready to implement. For one feature, try `seshat progress --feature orders`. Add `--json` for full records. Each view prints once. It never fetches, runs checks or claims tasks.
+
+**Needs you** lists open decisions and PRs awaiting review. Each task shows its owner, stage, blockers and last update. The check summary comes from the last `feature verify`, `diff` or `report` on the registered branch. A stale run included local edits or used a different revision. Recent activity shows the last 50 events that match the filter.
+
+Linked worktrees share this history. A fresh clone can still show merged specs. Run `seshat tasks` for a short task list or `seshat next` for next steps.
 
 Seshat reads the last fetched `origin/HEAD`. To choose a different base, run `git config seshat.base refs/remotes/origin/develop`. Without either ref, Seshat shows local work only. A missing configured ref raises an error and leaves local work visible.
 
@@ -63,7 +67,7 @@ On resume, the agent checks GitHub for a merge at the recorded PR head, includin
 
 ## See a real comparison
 
-From this checkout, try the suites for the six implemented features.
+From this checkout, try the suites for the seven implemented features.
 
 ```sh
 uv run seshat feature diff tasks
@@ -72,10 +76,11 @@ uv run seshat feature diff orchestration
 uv run seshat feature diff ledger
 uv run seshat feature diff review-feedback
 uv run seshat feature diff feature-discovery
-uv run seshat tasks
+uv run seshat feature diff progress
+uv run seshat progress
 ```
 
-The first six commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
+The first seven commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
 
 ## Turn review findings into checks
 
@@ -118,8 +123,16 @@ seshat task create --feature demo --brief - <<'JSON'
 }
 JSON
 seshat task claim D-01 --owner builder-1
-seshat tasks
+seshat task update D-01 --owner builder-1 --message "Testing the steps in a clean clone"
+seshat progress --feature demo
 seshat task show D-01 --json
+```
+
+Only the current owner can send updates while building. If a choice needs a person, record the request and ask them directly. Seshat keeps the request local. After they reply, save the answer.
+
+```sh
+seshat feature decision demo --id setup --request "Choose the first setup example"
+seshat feature decision demo --id setup --resolve --answer "Start with Linux"
 ```
 
 Use `seshat task submit` and `seshat task approve` to record review. After merging the work yourself, use `seshat task integrate` with the landed commit ID. Only then can builders claim dependent tasks. The CLI checks ancestry. The orchestrator still needs to verify what the commit contains.

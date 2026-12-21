@@ -1,0 +1,10 @@
+{
+  "feature": "progress",
+  "rule": "stale-verification",
+  "occurrence": "edits-during-checks",
+  "kind": "checkable",
+  "source": "features/progress/spec.md#remember-the-last-check-run",
+  "evidence": "A run that started clean could report fresh results after the suite edited the worktree.",
+  "correction": "Check for edits at the end of successful and broken runs as well as at the start.",
+  "id": "db06c987d5e444c5a334b6418538cbab"
+}

@@ -1,0 +1,9 @@
+{
+  "feature": "progress",
+  "rule": "literal-cli-text",
+  "occurrence": "decision-confirmation",
+  "kind": "advisory",
+  "evidence": "The new confirmation and denial messages echoed free text that could include terminal controls.",
+  "correction": "Keep the decision ID and owner out of those messages.",
+  "id": "e7848639c5ff4b7088a84c18f155d298"
+}

@@ -1,6 +1,7 @@
 """Rich snapshots of the same records the CLI returns as JSON."""
 
 import re
+from datetime import UTC, datetime
 
 from rich.console import Console
 from rich.table import Table
@@ -21,9 +22,13 @@ STAGES = {
 }
 
 
+# Strip CSI and OSC sequences, including links. Leave their visible text alone.
+_ESCAPES = re.compile(r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|(?:\x1b\]|\x9d).*?(?:\x07|\x1b\\|\x9c)")
+
+
 def _text(value: str, color: str = "") -> Text:
     # Never parse markup or terminal escapes from a task brief.
-    return Text(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", value), style=color)
+    return Text(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", _ESCAPES.sub("", value)), style=color)
 
 
 def _stage(stage: str) -> Text:
@@ -102,6 +107,10 @@ def dashboard(data: dict, console: Console) -> None:
         console.print(Text("─" * min(console.width, 112), style=MUTED))
         _rows(tasks, console)
 
+    _discovery(data, console)
+
+
+def _discovery(data, console):
     for status, label, color in (
         ("conflict", "Conflict · Base result with unfinished tasks", CORAL),
         ("invalid", "Invalid specs", CORAL),
@@ -117,6 +126,120 @@ def dashboard(data: dict, console: Console) -> None:
                 console.print(_text("  " + row["name"]))
                 if reason := row.get("reason"):
                     console.print(_text("    " + reason, MUTED))
+
+
+def _age(at, now):
+    seconds = max(0, int((now - datetime.fromisoformat(at)).total_seconds()))
+    for unit, size in (("day", 86400), ("hr", 3600), ("min", 60), ("sec", 1)):
+        if seconds >= size or size == 1:
+            count = seconds // size
+            return f"{count} {unit}" + ("s" if unit == "day" and count != 1 else "")
+
+
+def _time(at, now):
+    stamp = datetime.fromisoformat(at)
+    return stamp.strftime("%H:%M" if stamp.date() == now.date() else "%Y-%m-%d %H:%M")
+
+
+def _activity(event):
+    key = event.get("id")
+    owner = event.get("owner")
+    match event["action"]:
+        case "create":
+            return f"Created {key}"
+        case "claim":
+            return f"{owner} claimed {key}"
+        case "update":
+            return f"{owner} updated {key}. {event['message']}"
+        case "submit":
+            return f"{owner} submitted {key} for review"
+        case "reject":
+            return f"{event['reviewer']} requested changes to {key}. {event['reason']}"
+        case "approve":
+            return f"{event['reviewer']} approved {key}"
+        case "integrate":
+            return f"{key} landed at {event['commit'][:8]}"
+        case "reassign":
+            return f"Reassigned {key} to {owner}. {event['reason']}"
+        case "cancel":
+            return f"Canceled {key}. {event['reason']}"
+        case "dependencies":
+            return f"{key} now needs " + (", ".join(event["depends_on"]) or "no other tasks")
+        case "decision":
+            if event["resolved"]:
+                return f"Resolved {key}" + (f". {event['answer']}" if event.get("answer") else "")
+            return f"Requested {key}. {event['request']}"
+        case "review":
+            return f"Requested review of {event['pr']}"
+        case "verify" | "diff" | "report":
+            label = "Check runner failed" if "error" in event else "Checks ran"
+            return f"{label} on {event['revision'][:8]}"
+        case _:
+            return event["action"]
+
+
+def _checks(run, now, console):
+    if run is None:
+        console.print(_text("No checks recorded.", MUTED))
+        return
+    line = f"Checks at {run['revision'][:8]}  {_time(run['at'], now)} UTC"
+    console.print(_text(line + ("  stale" if run["stale"] else ""), GOLD if run["stale"] else AQUA))
+    if "error" in run:
+        console.print(_text("  " + run["error"], CORAL))
+        return
+    console.print(_text("  ".join(f"{run['counts'][s]} {s}" for s in ("passed", "failed", "blocked"))))
+    for key in run["unmet"]:
+        status = run["outcomes"][key]
+        console.print(_text(f"  {status.capitalize()}  {key}", CORAL if status == "failed" else GOLD))
+
+
+def progress(data: dict, console: Console) -> None:
+    now = datetime.now(UTC)
+    selected = data["filter"]["feature"]
+    if selected is not None:
+        hidden = data["filter"]["hidden"]
+        noun = "feature" if hidden == 1 else "features"
+        console.print(_text(f"{selected}    {hidden} other {noun} hidden", AQUA))
+    if "error" in data:
+        console.print(_text(data["error"], CORAL))
+    if not data["features"] and not data.get("discovery"):
+        console.print("No open features.")
+    for item in data["attention"]:
+        reason = f"Review {item['pr']}" if item["kind"] == "pr" else f"{item['id']}  {item['request']}"
+        prefix = "" if selected is not None else item["feature"] + "  "
+        console.print(_text(f"Needs you  {prefix}{reason}", GOLD))
+    for feature in data["features"]:
+        heading = feature["name"]
+        if pr := feature.get("pr"):
+            heading += "  PR #" + pr.rsplit("/", 1)[-1]
+        console.print()
+        if selected is None or feature.get("pr"):
+            console.print(_text(heading, AQUA))
+        if not feature["tasks"]:
+            console.print("No tasks yet.")
+        for task in feature["tasks"]:
+            status = task["stage"].replace("_", " ").capitalize()
+            since = task["stage_since"]
+            status += " for " + _age(since, now) if since else " (start unknown)"
+            console.print(_text(task["id"], GOLD), _text(task["title"]), sep="  ")
+            console.print(_text(f"  {task['owner'] or 'Unassigned'}  {status}"))
+            if waiting := _waiting(task):
+                for blocker in waiting.split():
+                    console.print(" ", blocker)
+            if update := task["update"]:
+                label = "Last update" if task["stage"] in {"done", "canceled"} else "Updated"
+                note = f"{label} {_age(update['at'], now)} ago. {update['message']}"
+                for line in _text(note, MUTED).wrap(console, max(1, console.width - 2)):
+                    console.print(" ", line)
+        console.print()
+        _checks(feature["verification"], now, console)
+    _discovery(data, console)
+    if data["events"]:
+        console.print()
+        console.print(_text("Recent activity (UTC)", AQUA))
+        for event in data["events"]:
+            prefix = "" if selected is not None else event["feature"] + "  "
+            console.print(_text(f"{_time(event['at'], now)}  {prefix}{_activity(event)}"))
 
 
 def detail(task: dict, console: Console) -> None:
