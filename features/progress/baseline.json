@@ -1,0 +1,29 @@
+{
+  "revision": "be77d972a829f6b53070bab8d1d8de0d2bdfdb6f",
+  "dirty": true,
+  "spec_blob": "6e0f1e8a992d5b0d1a94ecc918b3cffc7f961679",
+  "acceptance_blob": "8b1019d74b9edf22b1b5896a6e02c2c698d143e2",
+  "scenarios": {
+    "test_another_branch_cannot_replace_results": "failed",
+    "test_base_discovery_stays_separate_from_local_progress": "failed",
+    "test_broken_runner_replaces_success_without_private_details": "failed",
+    "test_broken_store_is_an_error": "failed",
+    "test_decisions_are_scoped_and_answers_are_optional": "failed",
+    "test_dependency_becomes_ready_only_after_integration": "failed",
+    "test_dirty_verify_and_clean_report": "failed",
+    "test_existing_views_keep_their_contract": "passed",
+    "test_failed_and_blocked_checks_survive_without_rerunning": "failed",
+    "test_filter_precedes_recent_event_limit": "failed",
+    "test_fresh_clone_has_no_updates_or_events": "failed",
+    "test_idle_snapshot_does_not_initialize_a_store": "failed",
+    "test_invalid_decisions_leave_no_history": "failed",
+    "test_milestone_visible_across_worktrees_without_changing_the_task": "failed",
+    "test_old_store_keeps_unknown_times_until_a_real_transition": "failed",
+    "test_older_revision_is_stale": "failed",
+    "test_pr_attention_ends_when_follow_up_work_starts": "failed",
+    "test_restore_work_in_a_linked_worktree_only": "passed",
+    "test_review_correction_survives_restart": "failed",
+    "test_text_explains_work_and_renders_messages_literally": "failed",
+    "test_updates_require_current_builder_and_stay_in_history_on_handoff": "failed"
+  }
+}
