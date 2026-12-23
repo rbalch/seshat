@@ -1,0 +1,19 @@
+{
+  "revision": "d8ba5330714f9c6b2b903f4e0268e82ed30021a8",
+  "dirty": true,
+  "spec_blob": "a9f20edb91fa99fad96ca1a8326d397207e779ee",
+  "acceptance_blob": "2f5c987b74d32fa84944a8c5506d03015859e437",
+  "scenarios": {
+    "test_changed_head_stays_open": "failed",
+    "test_closed_without_merge_stays_open": "failed",
+    "test_filter_hides_review_from_checks": "failed",
+    "test_late_reply_cannot_close_follow_up": "failed",
+    "test_offline_stays_open": "failed",
+    "test_open_review_and_manual_merge_check": "failed",
+    "test_peach_shortcuts_at_sixty_columns": "failed",
+    "test_snapshots_stay_local": "passed",
+    "test_startup_recognizes_squash_merge": "failed",
+    "test_two_minute_refresh": "failed",
+    "test_wrong_pr_cannot_close_tracking": "failed"
+  }
+}
