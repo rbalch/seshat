@@ -102,7 +102,7 @@ def timeline(data, history):
     for feature in data["features"]:
         tasks = [_task_item(feature, t, activity.get(t["id"], "")) for t in feature["tasks"]]
         if feature["awaiting_review"]:
-            items.append(Item(feature["name"], "Awaiting review" + _pr(feature), feature))
+            items.append(Item(feature["name"], "Needs you" + _pr(feature), feature))
         elif not tasks:
             items.append(Item(feature["name"], "No tasks yet" + _pr(feature), feature))
         items.extend(sorted(tasks, key=lambda i: (i.task["stage"] not in FINAL, not i.active, i.at or "")))
