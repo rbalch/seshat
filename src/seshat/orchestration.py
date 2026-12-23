@@ -32,7 +32,11 @@ def progress_view(name=None, *, with_history=False):
         data = snapshot(db, _task_view(rows, None, False, archive), name)
         if archive is not None:
             # Never mix closed requests or past events into open work.
-            from .progress import enrich
+            from .progress import enrich, review_sequence
+
+            for row in data["features"]:
+                if row["awaiting_review"]:
+                    row["review_seq"] = review_sequence(db, row["name"])
 
             past = [row for row in archive["features"] if name is None or row["name"] == name]
             enrich(db, past)

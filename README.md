@@ -36,7 +36,13 @@ The agent drafts examples, runs them against the starting code, and prepares a s
 
 ## Watch work live
 
-Run `seshat watch` for the whole project or `seshat watch --feature orders` for one feature. The dashboard reads local changes every second. It never fetches, runs checks or claims tasks. For a single snapshot, `seshat watch --json` returns the same data as `seshat progress --json`.
+Run `seshat watch` for the whole project or `seshat watch --feature orders` for one feature. The dashboard reads local changes every second. It never fetches Git refs, runs project checks or claims tasks.
+
+**Interactive Watch checks GitHub.** It uses `gh pr view` for visible features awaiting review when you open Watch, when a review appears and every two minutes after a check. Press **g** to check now. Watch skips checks in progress. The strip above the keys shows each PR’s status and when Watch last checked it.
+
+Watch closes local tracking only when GitHub confirms that the linked PR merged at the full head commit you reviewed and the same review still applies. A squash merge can have a different merge commit. Press **h** to see the merged PR. Watch leaves tracking open if the PR is open, closed without merging, or merged at a different head. If a check fails, check your GitHub CLI installation and access, then press **g** to retry.
+
+For a local, read-only snapshot, `seshat watch --json` returns the same data as `seshat progress --json`. Neither contacts GitHub. `progress`, `tasks` and `next` also stay local.
 
 **Last** shows the latest feature result on the fetched base. With a filter it shows the last task that landed on that feature’s branch. **Now** and **Ready to start** stay visible while you browse. All times use UTC. The dot marks the latest task activity. The arrow marks your selection.
 
@@ -67,7 +73,7 @@ Add `--json` for agent use. See the [handoff contract](features/orchestration/sp
 
 ## Work through PR feedback
 
-After a ready report, publish the implementation PR and record its URL and head with `feature review`. The CLI only checks local records and Git. Run `seshat tasks` to see **awaiting review** and the PR number. Use `seshat next` to see the URL and any other work.
+After a ready report, publish the implementation PR and record its URL and head with `feature review`. The review command only checks local records and Git. Run `seshat tasks` to see **awaiting review** and the PR number. Use `seshat next` to see the URL and any other work.
 
 Give your agent a change in chat or ask it to address comments on that PR. A new task ends the wait. After the work lands or the branch tip changes, run a fresh report, update the same PR and record its new head. Keep new requirements and their test results separate from the agreed comparison.
 
@@ -75,7 +81,7 @@ On resume, the agent checks GitHub for a merge at the recorded PR head, includin
 
 ## See a real comparison
 
-From this checkout, try the suites for the eight implemented features.
+From this checkout, try the suites for the nine implemented features.
 
 ```sh
 uv run seshat feature diff tasks
@@ -86,10 +92,11 @@ uv run seshat feature diff review-feedback
 uv run seshat feature diff feature-discovery
 uv run seshat feature diff progress
 uv run seshat feature diff watch
+uv run seshat feature diff watch-prs
 uv run seshat progress
 ```
 
-The first eight commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
+The first nine commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
 
 ## Turn review findings into checks
 
@@ -147,5 +154,3 @@ seshat feature decision demo --id setup --resolve --answer "Start with Linux"
 Use `seshat task submit` and `seshat task approve` to record review. After merging the work yourself, use `seshat task integrate` with the landed commit ID. Only then can builders claim dependent tasks. The CLI checks ancestry. The orchestrator still needs to verify what the commit contains.
 
 [Task commands and lifecycle](features/tasks/spec.md) · [Acceptance checks](features/tasks/README.md) · [Project vision](docs/vision.md)
-
-The live dashboard remains planned work.

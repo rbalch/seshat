@@ -190,6 +190,15 @@ def snapshot(db, data, name):
     return data
 
 
+def review_sequence(db, name):
+    # A new handoff can repeat both the URL and the head. Older stores lack events.
+    if _installed(db):
+        return db.execute(
+            "SELECT max(seq) FROM events WHERE feature=? AND action='review'", (name,)
+        ).fetchone()[0]
+    return None
+
+
 def enrich(db, features, attention=None):
     installed = _installed(db)
     for feature in features:

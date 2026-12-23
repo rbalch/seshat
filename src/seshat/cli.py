@@ -47,7 +47,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--json", action="store_true")
     for name, description in (
         ("progress", "Show local updates, decisions and the last checks"),
-        ("watch", "Follow local progress in a live dashboard"),
+        ("watch", "Follow progress and check reviews on GitHub"),
     ):
         view = groups.add_parser(name, help=description)
         view.add_argument("--feature")

@@ -215,3 +215,44 @@ def test_completion_order_follows_first_addition_and_caches_until_base_moves(rep
     assert order["d"] < order["b"] == order["c"] < order["a"]
     assert progress_view("a", with_history=True)["completed"] == ["a"]
     assert completion_order(None) == {}
+
+
+def test_watch_closes_only_the_review_it_checked(repo):
+    from seshat.store import close_review
+    from seshat.watch_pr import Review
+
+    task("claim", id="A", owner="sam")
+    task("submit", id="A")
+    task("approve", id="A", reviewer="alex")
+    head = _git("rev-parse", "HEAD")
+    task("integrate", id="A", commit=head)
+    task("cancel", id="B", reason="deferred")
+
+    def handoff():
+        run(
+            Namespace(
+                group="feature",
+                action="review",
+                name="cart",
+                pr="https://github.com/example/shop/pull/5",
+                commit=head,
+            )
+        )
+        return Review.from_feature(progress_view(with_history=True)["features"][0])
+
+    first = handoff()
+    second = handoff()
+    assert "review_seq" not in progress_view()["features"][0]
+    assert not close_review(first)
+    assert progress_view()["features"][0]["awaiting_review"]
+    _git(
+        "-c", "user.name=Test", "-c", "user.email=a@example.invalid", "commit", "--allow-empty", "-qm", "fix"
+    )
+    with pytest.raises(ValueError, match="current review"):
+        close_review(second)
+    head = _git("rev-parse", "HEAD")
+    third = handoff()
+    assert not close_review(second)
+    assert close_review(third)
+    assert not close_review(third)
+    assert not progress_view()["features"]

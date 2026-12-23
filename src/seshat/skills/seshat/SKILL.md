@@ -25,7 +25,9 @@ Both views read local records and the last fetched base. Check `git config --get
 
 ## Resume work and share progress
 
-Developers can follow work in a second terminal with `seshat watch` or `seshat watch --feature NAME`. Use `seshat progress --json` for a single snapshot.
+Developers can follow work in a second terminal with `seshat watch` or `seshat watch --feature NAME`. Only interactive Watch polls GitHub. It runs `gh pr view` for visible reviews on startup, when they appear, every two minutes and on **g**. It can close local tracking after it verifies the PR URL, merge and full reviewed head against the current handoff. It never merges PRs or fetches refs. Quit with **q** to stop polling.
+
+Use `seshat progress --json` or `seshat watch --json` for a single snapshot. Both stay local and read-only, as do `progress`, `tasks` and `next`. Keep the agent’s own check on resume even if the developer uses Watch.
 
 On resume, run `seshat progress --json` for open work, decisions, checks and recent changes. Use `--feature NAME` to focus on one feature. Read the latest update and review notes before acting. A stale run included local edits or refers to an older revision. Unknown times and a lack of updates tell you nothing about whether a builder stopped.
 

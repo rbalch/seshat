@@ -1,0 +1,10 @@
+{
+  "feature": "watch-prs",
+  "rule": "single-pr-check",
+  "occurrence": "watch-retry-during-lookup",
+  "kind": "checkable",
+  "source": "features/watch-prs/spec.md#check-the-pr",
+  "evidence": "A local read error dropped the record of a pending GitHub check. Recovery started a second check for the same review while the first still ran.",
+  "correction": "Cancel the worker when its review leaves the view. Cover read failure and recovery during a slow reply.",
+  "id": "2fd2b75a73544238a207260e91285323"
+}

@@ -175,7 +175,7 @@ def counts(feature, width=58):
 
 
 def attention(data):
-    for row in data["attention"]:
+    for row in sorted(data["attention"], key=lambda row: row["kind"] == "pr"):
         reason = row.get("request") or "Review PR #" + row["pr"].rsplit("/", 1)[-1]
         yield f"{row['feature']}  ·  {reason}"
 

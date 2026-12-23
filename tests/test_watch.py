@@ -1,6 +1,7 @@
 """Exercise the screen through Textual's headless terminal and real key bindings."""
 
 import asyncio
+import sys
 from copy import deepcopy
 
 import pytest
@@ -83,7 +84,7 @@ def test_selection_refresh_resize_and_details(data, monkeypatch):
             await pilot.pause()
             display = screen(app)
             assert app.selected == ("task", "O-2")
-            assert "+1 active" in display and "1 hidden" in display and "q quit" in display
+            assert "+1 active" in display and "1 hidden" in display and "[q] quit" in display
             assert display.index("NEEDS YOU") < display.index("O-2  Refund O-2")
             assert all("╮" in line for line in display.splitlines() if "╭" in line)
             await pilot.press("enter")
@@ -214,6 +215,115 @@ def test_initial_layout_scrolls_to_active_work_with_long_completed_updates(data)
             assert "Latest update" in screen(app)
             await pilot.resize_terminal(60, 24)
             await pilot.pause()
-            assert "▶" in screen(app) and "q quit" in screen(app)
+            assert "▶" in screen(app) and "[q] quit" in screen(app)
+
+    asyncio.run(check())
+
+
+def test_concurrent_reviews_new_arrival_and_quit(data, monkeypatch):
+    checks = []
+
+    async def lookup(review):
+        checks.append(review.name)
+        if review.name == "shop":
+            await asyncio.sleep(60)
+        return "Closed unmerged"
+
+    monkeypatch.setattr("seshat.watch.check_pr", lookup)
+
+    def add_review(name, number):
+        url = f"https://github.com/example/shop/pull/{number}"
+        feature = dict(
+            data["features"][0],
+            name=name,
+            tasks=[],
+            awaiting_review=True,
+            pr=url,
+            review_commit="a" * 40,
+            review_seq=number,
+        )
+        data["features"].append(feature)
+        data["attention"].append({"feature": name, "kind": "pr", "pr": url})
+
+    add_review("shop", 43)
+    app = Watch()
+
+    async def check():
+        async with app.run_test(size=(112, 30)) as pilot:
+            await pilot.pause()
+            assert checks == ["shop"]
+            add_review("cart", 44)
+            app.read()
+            await pilot.press("g")
+            await pilot.resize_terminal(60, 24)
+            await pilot.pause()
+            display = screen(app)
+            assert "PR #43  Checking" in display
+            assert "PR #44  Closed unmerged" in display
+            assert "Round each line?" in display
+            assert checks == ["shop", "cart", "cart"]
+            await pilot.press("q")
+
+    asyncio.run(asyncio.wait_for(check(), timeout=5))
+
+
+@pytest.mark.parametrize("script", [None, "import time; time.sleep(60)", "print('invalid')"])
+def test_failed_gh_check(tmp_path, monkeypatch, script):
+    from seshat.watch_pr import FAILED, Review, check_pr
+
+    review = Review("shop", "main", "https://github.com/example/shop/pull/1", "a" * 40, 1)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("seshat.watch_pr.TIMEOUT", 0.25)
+    if script:
+        gh = tmp_path / "gh"
+        gh.write_text(f"#!{sys.executable}\n{script}\n")
+        gh.chmod(0o700)
+    assert asyncio.run(check_pr(review)) == FAILED
+
+
+@pytest.mark.parametrize("fields", [{"headRefOid": "aaaa"}, {"state": "UNKNOWN"}, {"headRefOid": None}])
+def test_invalid_merge_reply(fields):
+    from seshat.watch_pr import FAILED, Review, outcome
+
+    review = Review("shop", "main", "https://github.com/example/shop/pull/1", "a" * 40, 1)
+    merged = {"state": "MERGED", "url": review.url, "headRefOid": review.head}
+    assert outcome(review, merged | fields) == FAILED
+
+
+def test_read_error_cancels_pending_check_before_recovery(data, monkeypatch):
+    calls = []
+
+    async def lookup(review):
+        calls.append("started")
+        try:
+            await asyncio.sleep(60)
+        finally:
+            calls.append("stopped")
+
+    def unreadable(*args, **kwargs):
+        raise ValueError("cannot read")
+
+    data["features"][0].update(
+        awaiting_review=True,
+        pr="https://github.com/example/shop/pull/43",
+        review_commit="a" * 40,
+        review_seq=1,
+    )
+    monkeypatch.setattr("seshat.watch.check_pr", lookup)
+    app = Watch()
+
+    async def check():
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            with monkeypatch.context() as patch:
+                patch.setattr("seshat.watch.progress_view", unreadable)
+                app.read()
+            app.read()
+            await pilot.pause()
+            assert calls == ["started", "stopped", "started"]
+            data["features"][0]["awaiting_review"] = False
+            app.read()
+            await pilot.pause()
+            assert calls[-1] == "stopped"
 
     asyncio.run(check())
