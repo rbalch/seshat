@@ -1,8 +1,10 @@
-"""Read-only Textual dashboard. Only the live command imports Textual."""
+"""Live dashboard with checks for visible PRs. Only the live command imports Textual."""
 
 import sqlite3
 import subprocess
+import time
 from datetime import UTC, datetime
+from functools import partial
 
 from rich.text import Text
 from textual.app import App, ComposeResult
@@ -11,9 +13,12 @@ from textual.containers import Container, VerticalScroll
 from textual.geometry import Region
 from textual.widgets import Static
 
+from . import footer
 from .display import _age, _text, _time
 from .orchestration import progress_view
+from .store import close_review
 from .timeline import attention, counts, events, summary, timeline
+from .watch_pr import FAILED, Check, Review, check_pr
 
 GOLD = "#E7A347"
 LIGHT = "#FFDC86"
@@ -104,6 +109,7 @@ class Watch(App):
         ("escape", "back", "Back"),
         ("h", "history", "History"),
         ("a", "clear", "Clear filter"),
+        ("g", "check", "Check PRs"),
         ("q", "quit", "Quit"),
     )
     CSS = """
@@ -119,7 +125,8 @@ class Watch(App):
     .narrow #requests { margin: 0; max-height: 6; }
     .narrow #summary { margin: 0; }
     #list { scrollbar-size-vertical: 1; scrollbar-gutter: stable; }
-    #keys { margin-top: 1; }
+    #reviews { height: auto; max-height: 20vh; background: #2D2120; }
+    #body { margin-bottom: 1; }
     """
 
     def __init__(self, feature=None):
@@ -128,6 +135,7 @@ class Watch(App):
         self.history = self.inspecting = False
         self.data = self.selected = None
         self.items = []
+        self.checks: dict[Review, Check] = {}
 
     def compose(self) -> ComposeResult:
         yield Static(id="title")
@@ -139,6 +147,7 @@ class Watch(App):
                 yield Static(id="requests")
             with TimelineScroll(id="list"):
                 yield Static(id="content")
+        yield Static(id="reviews")
         yield Static(id="keys")
 
     def on_mount(self):
@@ -149,12 +158,13 @@ class Watch(App):
     def on_resize(self, event):
         self.screen.set_class(event.size.width < 92, "narrow")
 
-    def read(self):
+    def read(self, force=False):
         try:
             data = progress_view(self.feature, with_history=True)
         except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
             self.query_one("#warning").display = True
             self.query_one("#warning", Static).update(_text(f"Cannot read progress · Retrying · {exc}"))
+            self.sync_checks([])
             self.data = None
             self.items = []
             self.query_one("#body").display = False
@@ -167,18 +177,78 @@ class Watch(App):
         self.query_one("#summary").display = True
         reveal = data != self.data
         self.data = data
+        self.sync_checks(data["features"], force)
         self.draw(reveal)
 
-    def heading(self, hidden):
+    def sync_checks(self, features, force=False):
+        visible = [Review.from_feature(f) for f in features if f["awaiting_review"]]
+        for review in self.checks.keys() - set(visible):
+            check = self.checks.pop(review)
+            if check.worker:
+                check.worker.cancel()
+        now = time.monotonic()
+        for review in visible:
+            check = self.checks.setdefault(review, Check())
+            if check.worker is None and (force or not check.remaining(now)):
+                check.worker = self.run_worker(partial(self.poll, review, check))
+
+    async def poll(self, review, check):
+        result = await check_pr(review)
+        if self.checks.get(review) is not check:
+            return
+        check.checked = time.monotonic()
+        check.worker = None
+        if result == "Merged":
+            try:
+                close_review(review)
+            except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError):
+                check.outcome = FAILED
+            # Reload the local record even if the review changed during the check.
+            self.read()
+        else:
+            check.outcome = result
+            self.draw()
+
+    def action_check(self):
+        if self.checks:
+            self.read(force=True)
+
+    def heading(self, hidden, selected=None):
         scope = (
             "All features"
             if self.feature is None
             else f"{self.feature}  ·  {hidden if hidden is not None else '?'} hidden"
         )
         self.query_one("#title", Static).update(_text(f"◆ SESHAT   /   {scope}    ·    UTC", LIGHT))
-        keys = "↑↓ scroll  Enter back" if self.inspecting else "↑↓ move  Enter details"
-        keys += "  h live" if self.history else "  h history"
-        self.query_one("#keys", Static).update(_text(keys + "  a clear filter  q quit", LIGHT))
+        width = self.size.width - 2
+        keys = footer.keys(
+            width,
+            inspecting=self.inspecting,
+            history=self.history,
+            filtered=self.feature is not None,
+            reviews=bool(self.checks),
+        )
+        self.query_one("#keys", Static).update(keys)
+        strip = self.query_one("#reviews", Static)
+        strip.display = bool(self.checks)
+        if self.checks:
+            now = time.monotonic()
+            lines = []
+            # Keep the selected review visible if the strip reaches its height limit.
+            for review in sorted(self.checks, key=lambda r: r.name != selected):
+                check = self.checks[review]
+                age = int(now - check.checked) if check.checked is not None else None
+                lines.append(
+                    footer.status(
+                        width,
+                        review.url.rsplit("/", 1)[-1],
+                        check.outcome,
+                        check.worker is not None,
+                        age,
+                        check.remaining(now),
+                    )
+                )
+            strip.update(Text("\n").join(lines))
 
     def draw(self, reveal=False):
         if self.data is None:
@@ -196,7 +266,7 @@ class Watch(App):
                 else next((i for i in self.items if i.status not in {"Done", "Canceled"}), self.items[0])
             )
             self.selected = item.key
-        self.heading(data["filter"]["hidden"])
+        self.heading(data["filter"]["hidden"], item.name if item else None)
         lines = []
         for label, value in (last, *summary(data, self.items, item)):
             line = Text(f"{label:<16}", GOLD).append(_text(value))

@@ -90,7 +90,7 @@ def _initialize(folder: Path) -> None:
 
 
 @contextmanager
-def transaction(*, reading: bool, create: bool = False):
+def transaction(*, reading: bool, create: bool = False, timeout: float = 5):
     folder = common_dir() / "seshat"
     if not folder.exists():
         if not create:
@@ -101,7 +101,7 @@ def transaction(*, reading: bool, create: bool = False):
     if not path.is_file():
         raise ValueError(f"Missing task database at {path}")
     mode = "ro" if reading else "rw"
-    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True)) as db, db:
+    with closing(sqlite3.connect(path.as_uri() + "?mode=" + mode, uri=True, timeout=timeout)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         # Reserve the writer slot before reading state or checking a claim.
         db.execute("BEGIN" if reading else "BEGIN IMMEDIATE")
@@ -135,3 +135,21 @@ def run(args: Namespace) -> dict:
             feature = features[args.name]
             progress.event(db, args.name, "review", pr=feature["pr"], commit=feature["review_commit"])
         return result
+
+
+def close_review(review):
+    """Check the original handoff and apply the usual close rules under one write lock."""
+    with transaction(reading=False, timeout=0) as (db, features):
+        feature = features.get(review.name)
+        if (
+            not feature
+            or feature["closed"]
+            or feature["branch"] != review.branch
+            or feature["review_commit"] != review.head
+            or feature["pr"] != review.url
+            or progress.review_sequence(db, review.name) != review.sequence
+        ):
+            return False
+        execute(features, Namespace(group="feature", action="close", name=review.name, merged_pr=review.url))
+        _save(db, features)
+        return True
