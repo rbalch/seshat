@@ -14,9 +14,17 @@ As the work progresses, you can see who owns each task, what’s waiting on revi
 
 <br clear="right">
 
+## Install and update Seshat
+
+You need Git, uv and Python 3.13 or newer. Run `uv tool install .` from the root of the Seshat repo to install the CLI.
+
+To update your uv copy, run `make update` from the same directory on `develop`. Make runs `git pull --ff-only` and stops if the pull fails. It then runs `uv tool install --force --refresh-package seshat .` so uv picks up code changes even when the version stays the same.
+
+A Nix dev shell may put its own copy first on your `PATH`. Run `command -v seshat` to see which copy your shell uses. `make update` leaves Nix pins unchanged.
+
 ## Start a feature
 
-Install from this checkout with `uv tool install .`. You need Git and Python 3.13 or newer. In a trusted Git project with at least one commit, run `seshat init`. This adds the project skill for Codex and Claude Code. Use `--client codex` or `--client claude` to install just one. Setup leaves existing custom skills alone and reports conflicts.
+In a trusted Git project with at least one commit, run `seshat init`. This adds the project skill for Codex and Claude Code. Use `--client codex` or `--client claude` to install just one. Setup leaves existing custom skills alone and reports conflicts.
 
 Open a new agent session in that project and describe the change.
 
