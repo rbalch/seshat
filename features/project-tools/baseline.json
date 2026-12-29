@@ -1,0 +1,26 @@
+{
+  "revision": "f20e260b55f8e3ee87635bb5b33d9693ca6a2964",
+  "dirty": true,
+  "spec_blob": "a44ff8cbb0109ea099bb504d52f7b0380f4a707b",
+  "acceptance_blob": "3053c2a3ba607f8664b1a38333026b5638ab7826",
+  "scenarios": {
+    "test_activity_counts_do_not_mix": "failed",
+    "test_counts_stay_in_clone_and_span_worktrees": "failed",
+    "test_damaged_record_withholds_counts": "failed",
+    "test_discover_from_subdirectory_without_running": "failed",
+    "test_discovery_rejects_paths_and_symlinks": "failed",
+    "test_dismissals_keep_evidence_and_recompute": "failed",
+    "test_empty_views_create_nothing": "failed",
+    "test_existing_tool_takes_precedence_without_execution": "failed",
+    "test_existing_views_ignore_tool_evidence": "passed",
+    "test_invalid_manifest_cannot_run": "failed",
+    "test_observation_round_trip": "failed",
+    "test_parallel_branches_combine_in_a_fresh_clone": "failed",
+    "test_refuse_redirected_observations": "failed",
+    "test_reject_bad_records_without_writing": "failed",
+    "test_retro_does_not_gate_feature_report": "passed",
+    "test_run_preserves_literal_arguments_streams_and_exit_code": "failed",
+    "test_three_distinct_features_not_three_reports": "failed",
+    "test_unknown_tool_explains_error": "failed"
+  }
+}
