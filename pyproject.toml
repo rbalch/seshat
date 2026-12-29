@@ -10,7 +10,11 @@ dependencies = ["rich>=14,<16", "textual>=8.2,<9"]
 seshat = "seshat.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.4,<10", "ruff>=0.15,<1"]
+dev = [
+    "pytest>=8.4,<10",
+    "pytest-xdist>=3.8,<4",
+    "ruff>=0.15,<1",
+]
 
 [build-system]
 requires = ["hatchling"]
