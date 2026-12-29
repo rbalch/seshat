@@ -10,12 +10,17 @@ from pathlib import Path
 from .setup import draft, install
 from .store import run
 
+TOOLS = {"tool", "retro"}
 LEDGER = {"finding", "findings", "control"}
 
 
 class CommandParser(argparse.ArgumentParser):
     def error(self, message):
-        if "--json" in sys.argv and sys.argv[1] in LEDGER | {"feature", "next", "progress", "watch"}:
+        if (
+            "--json" in sys.argv
+            and sys.argv[1:3] != ["tool", "run"]
+            and sys.argv[1] in LEDGER | TOOLS | {"feature", "next", "progress", "watch"}
+        ):
             print(json.dumps({"error": message}))
             self.exit(2)
         super().error(message)
@@ -29,6 +34,24 @@ def parser() -> argparse.ArgumentParser:
     upcoming = groups.add_parser("next", help="List next actions without claiming tasks")
     upcoming.add_argument("--feature")
     upcoming.add_argument("--json", action="store_true")
+    tool = groups.add_parser("tool", help="Use a project tool or record a procedure").add_subparsers(
+        dest="action", required=True
+    )
+    catalog = tool.add_parser("list", help="List this worktree's tools")
+    show = tool.add_parser("show", help="Show the command and local run counts")
+    show.add_argument("name")
+    launch = tool.add_parser(
+        "run", help="Run a trusted project tool", usage="seshat tool run NAME [-- ARG ...]"
+    )
+    launch.add_argument("name")
+    observe = tool.add_parser("observe", help="Read one JSON observation from stdin")
+    observe.add_argument("--brief", choices=["-"], required=True)
+    correction = tool.add_parser("dismiss", help="Exclude an observation and keep its history")
+    correction.add_argument("id")
+    correction.add_argument("--reason", required=True)
+    retro = groups.add_parser("retro", help="Review repeated procedures by activity")
+    for command in (catalog, show, observe, correction, retro):
+        command.add_argument("--json", action="store_true")
     findings = groups.add_parser("findings", help="List review findings by rule")
     finding = groups.add_parser("finding", help="Record or dismiss a review finding").add_subparsers(
         dest="action", required=True
@@ -161,8 +184,28 @@ def ledger_command(args: argparse.Namespace) -> tuple[dict, int]:
     return ledger.dismiss(args.id, args.reason), 0
 
 
+def tool_command(args: argparse.Namespace) -> dict:
+    from . import observations, tools
+
+    if args.group == "retro":
+        return observations.retro()
+    if args.action == "list":
+        return {"tools": tools.catalog()}
+    if args.action == "show":
+        return tools.show(args.name)
+    if args.action == "observe":
+        return observations.observe(json.load(sys.stdin))
+    return observations.dismiss(args.id, args.reason)
+
+
 def main() -> int:
-    args = parser().parse_args()
+    argv = sys.argv[1:]
+    forwarded = []
+    if argv[:2] == ["tool", "run"] and "--" in argv:
+        # Keep even --help, --json and further separators out of our parser.
+        separator = argv.index("--")
+        argv, forwarded = argv[:separator], argv[separator + 1 :]
+    args = parser().parse_args(argv)
     if args.group == "watch" and not args.json:
         from .watch import Watch
 
@@ -211,7 +254,13 @@ def main() -> int:
     try:
         if args.group == "task" and args.action == "create":
             args.brief = json.load(sys.stdin)
-        if args.group in {"progress", "watch"}:
+        if args.group == "tool" and args.action == "run":
+            from . import tools
+
+            return tools.run(args.name, forwarded)
+        if args.group in TOOLS:
+            result = tool_command(args)
+        elif args.group in {"progress", "watch"}:
             from .orchestration import progress_view
 
             result = progress_view(args.feature)
@@ -226,7 +275,7 @@ def main() -> int:
         else:
             result = run(args)
     except (ValueError, OSError, sqlite3.Error, subprocess.TimeoutExpired, RecursionError) as exc:
-        if args.group in {"feature", "tasks", "progress", "watch"} and getattr(args, "json", False):
+        if args.group in TOOLS | {"feature", "tasks", "progress", "watch"} and getattr(args, "json", False):
             print(json.dumps({"error": str(exc)}))
         else:
             print(f"seshat: {exc}", file=sys.stderr)
@@ -238,8 +287,14 @@ def main() -> int:
     else:
         from rich.console import Console
 
-        from .display import dashboard, detail, progress
+        from .display import dashboard, detail, progress, tool_view
 
-        render = {"tasks": dashboard, "task": detail, "progress": progress}[args.group]
+        render = {
+            "tasks": dashboard,
+            "task": detail,
+            "progress": progress,
+            "tool": tool_view,
+            "retro": tool_view,
+        }[args.group]
         render(result, Console(highlight=False))
     return 1 if "error" in result else 0
