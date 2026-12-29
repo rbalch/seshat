@@ -1,0 +1,12 @@
+{
+  "revision": "78a4bc75ead049aaf38a278588ad9d87690da24b",
+  "dirty": true,
+  "spec_blob": "3ba8319d3830301177d9baf82157945b25424445",
+  "acceptance_blob": "fa0195b13342ec100faf2a2cc8c7cb5439421c5f",
+  "scenarios": {
+    "test_failure_reaches_caller": "failed",
+    "test_full_run_passes_each_case_once": "failed",
+    "test_original_cases_remain": "passed",
+    "test_single_case_runs_alone": "passed"
+  }
+}
