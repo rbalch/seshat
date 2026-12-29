@@ -6,6 +6,8 @@ The test for Seshat is whether people spend less time directing agents and repea
 
 ## Two pull requests per feature
 
+[Tools that come from a retro](../src/seshat/skills/seshat/SKILL.md#one-pr-for-a-retro-tool) are the exception. The agent can start the work and bring the spec, working tool and test results to the developer in one PR. The developer decides whether to merge.
+
 ### 1. Agree on the outcome
 
 The developer and an agent work through examples, scope, constraints, and things to leave alone. They turn that conversation into a specification PR. For each promise, the spec gives a runnable check or describes what a person needs to inspect.

@@ -152,7 +152,9 @@ Reuse the activity name across features. To correct a mistake, run `seshat tool 
 
 After integration and checks, the lead agent assigns one fresh agent to review the work before the final report. The reviewer can recover earlier examples from results or commits, cite each source and compare what changed. Most work needs no record. Tool ideas never delay the feature.
 
-On resume, the agent checks the fetched base for candidates, including those from parallel merges. It uses only evidence on that base. It reuses equivalent commands or open proposals and revisits a rejection only with new evidence. For a useful gap, it drafts a separate `tool-ACTIVITY` spec with examples, limits, checks and a baseline. It needs permission to open a spec PR and approval to build. See the [project tools spec](features/project-tools/spec.md).
+**Retro tools need one PR.** During a retro or when resuming work, the agent can start a tool on its own once three distinct features on the fetched base show the same need. It checks for existing commands and proposals first. It revisits a rejection only with new evidence.
+
+The agent writes the spec, records the baseline, builds the tool and runs the checks in separate worktrees. You review one PR with the examples, spec, code, permission limits and results. You decide whether to merge. The [one-PR rule](src/seshat/skills/seshat/SKILL.md#one-pr-for-a-retro-tool) replaces the separate spec approval in the [original project tools spec](features/project-tools/spec.md) for these tools only. Running `seshat retro` alone still only reads local records.
 
 ## Turn review findings into checks
 
