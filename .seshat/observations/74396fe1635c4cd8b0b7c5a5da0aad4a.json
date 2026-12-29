@@ -1,0 +1,17 @@
+{
+  "activity": "check-earlier-suites",
+  "feature": "fast-tests",
+  "goal": "Catch regressions in earlier features before review",
+  "steps": [
+    "Identify the earlier feature suites",
+    "Run their acceptance checks",
+    "Report earlier results separately from the current feature"
+  ],
+  "inputs": [
+    "current feature",
+    "earlier feature suites"
+  ],
+  "variation": "All 122 scenarios in ten earlier suites passed.",
+  "evidence": "features/fast-tests/result.md",
+  "id": "74396fe1635c4cd8b0b7c5a5da0aad4a"
+}

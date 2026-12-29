@@ -1,0 +1,18 @@
+{
+  "activity": "compare-command-times",
+  "feature": "fast-tests",
+  "goal": "Measure a change in elapsed time while keeping the workload fixed",
+  "steps": [
+    "Set up clean worktrees with locked dependencies on the same host",
+    "Warm both commands once, then alternate five pairs without other suites",
+    "Check each exit and case count and compare median elapsed times"
+  ],
+  "inputs": [
+    "two revisions",
+    "commands",
+    "expected test count"
+  ],
+  "variation": "Compared serial pytest with eight workers under make test, keeping all 184 cases.",
+  "evidence": "features/fast-tests/result.md",
+  "id": "4c6a41d9fb434091882f04ef777ab734"
+}
