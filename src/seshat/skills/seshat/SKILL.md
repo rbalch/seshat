@@ -1,6 +1,6 @@
 ---
 name: seshat
-description: Start a Seshat feature, resume an approved spec, address PR feedback or report progress with the local Seshat CLI. Use when the user requests Seshat or the repository's two-PR feature workflow.
+description: Start a Seshat feature, resume an approved spec, address PR feedback or report progress with the local Seshat CLI. Use when the user requests Seshat or the repository's feature workflow.
 ---
 
 # Seshat
@@ -35,7 +35,7 @@ On resume, run `seshat progress --json` for open work, decisions, checks and rec
 - When a choice needs the developer, record it with `seshat feature decision NAME --id KEY --request "Choose a rounding rule"`. Ask the developer through the usual interactive tool. A local record sends no message. Pause only the affected work and continue independent tasks.
 - After the developer answers, run `seshat feature decision NAME --id KEY --resolve --answer "Round each line"`. Omit the answer if the choice no longer applies. Keep private details out of updates and decisions. Include lasting decisions in the feature summary and PR.
 
-On resume, [check the fetched base for tool candidates](#propose-a-tool-on-resume). Parallel merges can bring an activity to three features.
+On resume, [check the fetched base for tool candidates](#one-pr-for-a-retro-tool). Parallel merges can bring an activity to three features.
 
 ## Resume PR review
 
@@ -47,6 +47,8 @@ At the start of a work session, run `seshat tasks --json`. For each linked featu
 - For an early close under the old workflow, inspect `seshat tasks --feature NAME --json` and confirm the original PR is still open on GitHub. Run `seshat feature reopen NAME` before resuming. If the branch is missing, stop recovery and report it. Never reset or recreate the branch or tasks. Reserve plain `seshat feature close NAME` for completed work without a PR.
 
 ## From idea to spec
+
+For tools the retro agent identifies, use the [one-PR exception](#one-pr-for-a-retro-tool). Other features follow the usual approval steps.
 
 1. Inspect the relevant code, prior specs, and decisions. Establish the desired behavior with examples, scope, existing behavior to protect, and any manual checks. Resolve only choices that materially affect the feature. Use an interactive question tool where available.
 2. For a new spec, run `git worktree add --no-track -b spec/NAME PATH BASE` from the verified base revision. Run `seshat feature draft NAME` in that worktree. If the feature exists, read its records instead. In `features/NAME/`, write a concise spec and replace the starter skip in `acceptance.py`. Use one stable unittest method per observable behavior. Keep fixtures local to disposable directories. A failed expectation is an assertion failure. Skip only when a real prerequisite is missing and give the reason. Treat runner errors as broken verification.
@@ -108,11 +110,15 @@ Read the spec, task briefs, review notes, decisions, checks, diff and earlier ob
 
 For each candidate, both here and on resume, compare fixed steps, differences and choices that still need judgment. Check for tools under other names, scripts, open proposals and past rejections. Prefer reuse. Skip weak cases. Revisit a rejection only with new evidence.
 
-### Propose a tool on resume
+### One PR for a retro tool
 
-Run `seshat retro --json` in a clean worktree at the verified fetched base. Use only evidence that landed there. Check local and fetched branches, worktrees and PRs before drafting. Reuse existing proposals. If another agent publishes first, stop and inspect that work. Never overwrite a draft.
+During a retro or when resuming work, the agent may start a tool, build it and open one PR without asking the developer to approve the spec or publication first. Do not open a separate spec PR. Respect user and project limits. Leave the merge to the developer. Any external actions the tool supports still need their own authorization.
 
-For a gap worth filling, follow the normal spec steps above for `tool-ACTIVITY` in a separate worktree from that base. Cite the examples and expected benefit. Show the command and its output. Explain each input, default, option, exception, permission limit and alternative. Include runnable acceptance checks and the starting baseline. Open one spec PR only with permission. Otherwise keep the draft local. Wait for approval before building the tool.
+1. Confirm the gap with `seshat retro --json` in a clean worktree at the verified fetched base. Require evidence from at least three distinct features on that base. If the current feature supplies the third example, check again on resume after it lands. Keep the original feature independent.
+2. Check local tasks, worktrees, local and fetched branches, and PRs. Reuse existing work. If another agent publishes first, stop and inspect it. Never overwrite a draft.
+3. In a separate worktree, follow the [spec steps](#from-idea-to-spec) through the baseline for `tool-ACTIVITY`. Cite the examples and benefit. Show the command and output. Explain inputs, defaults, options, exceptions, permissions and alternatives. Commit the spec, checks and baseline together locally.
+4. Use that **local spec commit** as `BASE` for [Build or resume](#build-or-resume). Start the epic there so it includes the spec. Keep the normal task review, checks and readiness report.
+5. Once ready, push the epic and open or update one PR against the project base. Include the spec, implementation, examples, permission limits and before-and-after results. Record the review handoff with `seshat feature review`.
 
 ## Review findings
 
