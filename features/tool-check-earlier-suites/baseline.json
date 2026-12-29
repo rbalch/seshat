@@ -1,0 +1,14 @@
+{
+  "revision": "2b66df026c403fff2df4507bd3634c74ec128053",
+  "dirty": true,
+  "spec_blob": "999a66158c5f17b89e41ec322931b30d3c8bb16d",
+  "acceptance_blob": "b883c26141a84dbd549b8835a6a561678c0f2a03",
+  "scenarios": {
+    "test_blocked_alone_fails": "failed",
+    "test_broken_comparison_continues": "failed",
+    "test_completed_only": "failed",
+    "test_explicit_subset": "failed",
+    "test_invalid_selection_runs_nothing": "failed",
+    "test_unmet_checks": "failed"
+  }
+}

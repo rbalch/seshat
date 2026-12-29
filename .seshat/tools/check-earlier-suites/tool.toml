@@ -1,0 +1,3 @@
+description = "Run earlier feature comparisons and total their results."
+when = "Before review, pass the current feature name and optionally the completed suites you trust."
+command = ["python3", ".seshat/tools/check-earlier-suites/check.py"]
