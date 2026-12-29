@@ -107,6 +107,17 @@ uv run seshat progress
 
 The `diff` commands compare current behavior against the original results. `progress` shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
 
+### Check earlier suites together
+
+In a trusted Seshat checkout, pass the feature under review first. The tool leaves it out and runs a fresh `feature diff` for each other feature with a `result.md`. Each suite runs project code with your permissions. To limit the run, list the completed features you trust after the first name.
+
+```sh
+uv run seshat tool run check-earlier-suites -- fast-tests
+uv run seshat tool run check-earlier-suites -- fast-tests tasks verification
+```
+
+The second command checks only tasks and verification. The tool names failed and blocked cases, continues after a broken comparison and prints totals. It exits nonzero if any check fails, blocks or cannot run. Run `uv run seshat feature diff NAME` for details.
+
 ## Find and run project tools
 
 Run `seshat tool list` from anywhere in a worktree. The folder under `.seshat/tools/` gives each tool its name. To share an existing migration check, for example, commit `.seshat/tools/check-migrations/tool.toml`.
