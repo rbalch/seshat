@@ -1,0 +1,17 @@
+{
+  "activity": "check-earlier-suites",
+  "feature": "review-feedback",
+  "goal": "Catch regressions in earlier features before review",
+  "steps": [
+    "Identify the earlier feature suites",
+    "Run their acceptance checks",
+    "Report earlier results separately from the current feature"
+  ],
+  "inputs": [
+    "current feature",
+    "earlier feature suites"
+  ],
+  "variation": "All 33 scenarios in the four earlier suites passed.",
+  "evidence": "features/review-feedback/result.md",
+  "id": "fe6b1d2c676f4e4c9bd31c846bd4d290"
+}

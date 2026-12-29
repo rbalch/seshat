@@ -360,3 +360,31 @@ def ledger_view(data: dict, console: Console) -> None:
     else:
         console.print(_text(data["rule"], AQUA))
         _finding(data, console)
+
+
+def tool_view(data: dict, console: Console) -> None:
+    if "activities" in data:
+        if not data["activities"]:
+            console.print("No observations.")
+        for name, group in data["activities"].items():
+            console.print(_text(f"{name}  {group['status']}  {group['count']}", AQUA))
+            for row in group["observations"]:
+                console.print(_text(f"  {row['feature']}  {row['variation']}  {row['id']}"))
+                console.print(_text(f"    {row['evidence']}", MUTED))
+            for row in group["dismissals"]:
+                console.print(_text(f"  Dismissed {row['target']}  {row['reason']}", MUTED))
+    elif "target" in data:
+        console.print(_text(f"Dismissed {data['target']}  {data['reason']}  {data['id']}"))
+    elif "activity" in data:
+        console.print(_text(f"Saved {data['activity']}  {data['feature']}  {data['id']}"))
+    else:
+        if data.get("tools") == []:
+            console.print("No project tools.")
+        for tool in data.get("tools", [data]):
+            console.print(_text(tool["name"], AQUA), _text(tool["description"]))
+            console.print(_text(f"  {tool['when']}", MUTED))
+        if "runs" in data:
+            import json
+
+            console.print(_text("  " + json.dumps(data["command"], ensure_ascii=False)))
+            console.print(_text(f"  {data['runs']['passed']} passed  {data['runs']['failed']} failed"))

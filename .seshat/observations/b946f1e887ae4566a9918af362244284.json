@@ -1,0 +1,17 @@
+{
+  "activity": "check-earlier-suites",
+  "feature": "watch-prs",
+  "goal": "Catch regressions in earlier features before review",
+  "steps": [
+    "Identify the earlier feature suites",
+    "Run their acceptance checks",
+    "Report earlier results separately from the current feature"
+  ],
+  "inputs": [
+    "current feature",
+    "earlier feature suites"
+  ],
+  "variation": "All 93 scenarios in the eight earlier suites passed.",
+  "evidence": "features/watch-prs/result.md",
+  "id": "b946f1e887ae4566a9918af362244284"
+}

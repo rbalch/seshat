@@ -1,0 +1,10 @@
+{
+  "feature": "project-tools",
+  "rule": "invalid-store",
+  "occurrence": "tool-run-counts",
+  "kind": "checkable",
+  "source": "features/project-tools/spec.md#run-one-retro-per-feature",
+  "evidence": "A binary value in a saved run count broke JSON output and appeared as a count in plain text.",
+  "correction": "Check both counts before rendering either view. Test damaged rows in JSON and text modes.",
+  "id": "59e512eb65a545be968fd484e7b23516"
+}

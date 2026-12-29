@@ -1,0 +1,17 @@
+{
+  "activity": "check-earlier-suites",
+  "feature": "ledger",
+  "goal": "Catch regressions in earlier features before review",
+  "steps": [
+    "Identify the earlier feature suites",
+    "Run their acceptance checks",
+    "Report earlier results separately from the current feature"
+  ],
+  "inputs": [
+    "current feature",
+    "earlier feature suites"
+  ],
+  "variation": "The other three feature suites still pass.",
+  "evidence": "features/ledger/result.md",
+  "id": "a8bfc48b641643bb80a8effac8eaaf0d"
+}

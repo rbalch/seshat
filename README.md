@@ -89,7 +89,7 @@ On resume, the agent checks GitHub for a merge at the recorded PR head, includin
 
 ## See a real comparison
 
-From this checkout, try the suites for the nine implemented features.
+From this checkout, try the feature checks.
 
 ```sh
 uv run seshat feature diff tasks
@@ -101,10 +101,58 @@ uv run seshat feature diff feature-discovery
 uv run seshat feature diff progress
 uv run seshat feature diff watch
 uv run seshat feature diff watch-prs
+uv run seshat feature diff project-tools
 uv run seshat progress
 ```
 
-The first nine commands compare current behavior against the original results. The last shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
+The `diff` commands compare current behavior against the original results. `progress` shows local tasks and specs on the base. Add `--json` to any of them for scripts or agents.
+
+## Find and run project tools
+
+Run `seshat tool list` from anywhere in a worktree. The folder under `.seshat/tools/` gives each tool its name. To share an existing migration check, for example, commit `.seshat/tools/check-migrations/tool.toml`.
+
+```toml
+description = "Check migrations for incompatible changes."
+when = "Before submitting a database schema change."
+command = ["python3", "scripts/check_migrations.py"]
+```
+
+```sh
+seshat tool show check-migrations
+seshat tool run check-migrations
+seshat tool run check-migrations -- --since main
+```
+
+**Run tools only in trusted checkouts.** A tool can change files with your permissions. Seshat starts the command at the Git root without a shell. It passes arguments after `--` unchanged and preserves input, output, errors and exit status.
+
+`show` lists the command and its pass and fail counts. Linked worktrees share counts by tool name. A fresh clone starts at zero. Seshat saves no arguments or output. Add `--json` to any tool command except `run`. The `list`, `show` and `retro` views only read local files.
+
+### Spot work worth repeating
+
+During review, look for steps that would save time or prevent mistakes on other inputs. Check for an existing tool or script first. Record only examples with a result someone can check. Skip routine edits, guesses and private details.
+
+```sh
+seshat tool observe --brief - <<'JSON'
+{
+  "activity": "prepare-pr",
+  "feature": "refunds",
+  "goal": "Prepare a PR from verified results",
+  "steps": ["Read the report", "Find the open PR", "Revise its description"],
+  "inputs": ["feature", "PR number"],
+  "variation": "Update the open PR after feedback",
+  "evidence": "features/refunds/result.md"
+}
+JSON
+seshat retro --json
+```
+
+Reuse the activity name across features. To correct a mistake, run `seshat tool dismiss ID --reason TEXT` and add a replacement if needed. Commit the new files under `.seshat/observations/`. Each dismissal keeps the original and excludes it from the count.
+
+`seshat retro` includes uncommitted records. Three tasks on one feature count once. An activity moves from `collecting` to `candidate` at three distinct features. A tool with the same name takes priority as `available`. Repair any damaged record before relying on counts.
+
+After integration and checks, the lead agent assigns one fresh agent to review the work before the final report. The reviewer can recover earlier examples from results or commits, cite each source and compare what changed. Most work needs no record. Tool ideas never delay the feature.
+
+On resume, the agent checks the fetched base for candidates, including those from parallel merges. It uses only evidence on that base. It reuses equivalent commands or open proposals and revisits a rejection only with new evidence. For a useful gap, it drafts a separate `tool-ACTIVITY` spec with examples, limits, checks and a baseline. It needs permission to open a spec PR and approval to build. See the [project tools spec](features/project-tools/spec.md).
 
 ## Turn review findings into checks
 

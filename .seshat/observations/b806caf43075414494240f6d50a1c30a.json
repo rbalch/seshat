@@ -1,0 +1,17 @@
+{
+  "activity": "check-earlier-suites",
+  "feature": "verification",
+  "goal": "Catch regressions in earlier features before review",
+  "steps": [
+    "Identify the earlier feature suites",
+    "Run their acceptance checks",
+    "Report earlier results separately from the current feature"
+  ],
+  "inputs": [
+    "current feature",
+    "earlier feature suites"
+  ],
+  "variation": "The seven task scenarios still pass.",
+  "evidence": "features/verification/result.md",
+  "id": "b806caf43075414494240f6d50a1c30a"
+}
