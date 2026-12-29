@@ -22,6 +22,13 @@ To update your uv copy, run `make update` from the same directory on `develop`. 
 
 A Nix dev shell may put its own copy first on your `PATH`. Run `command -v seshat` to see which copy your shell uses. `make update` leaves Nix pins unchanged.
 
+## Test Seshat
+
+Run `make test` from the repo root to run all cases in `tests/` with eight pytest workers.
+Use `uv run pytest` for a serial run. To run one case, use
+`uv run pytest tests/test_watch.py::test_live_store_error_and_recovery`.
+Run feature checks separately with `seshat feature verify NAME`.
+
 ## Start a feature
 
 In a trusted Git project with at least one commit, run `seshat init`. This adds the project skill for Codex and Claude Code. Use `--client codex` or `--client claude` to install just one. Setup leaves existing custom skills alone and reports conflicts.
